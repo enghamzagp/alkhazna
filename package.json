@@ -1,0 +1,14 @@
+{
+  "name": "alkhazna",
+  "version": "1.0.0",
+  "description": "الخزنة — المدير المالي الشخصي والعائلي: يعمل بدون إنترنت مع مزامنة عائلية فورية مشفرة",
+  "main": "sync-server.js",
+  "scripts": {
+    "start": "node sync-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

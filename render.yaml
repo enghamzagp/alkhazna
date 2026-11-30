@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: alkhazna
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node sync-server.js
+    healthCheckPath: /
+    autoDeploy: true
