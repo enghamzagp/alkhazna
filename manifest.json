@@ -4,7 +4,7 @@
   "description": "تطبيق محلي آمن بدون إنترنت لإدارة مصاريف البيت، العُهَد العائلية، المحافظ الإلكترونية، الفواتير، وخزنة البطاقات المشفرة",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#059669",

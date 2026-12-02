@@ -2587,7 +2587,7 @@ const App = {
 /* تسجيل Service Worker للعمل بدون إنترنت + تحديث تلقائي عند توفر نسخة أحدث */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg => reg.update()).catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then(reg => reg.update()).catch(() => {});
   });
   let swRefreshed = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

@@ -1,13 +1,13 @@
-const CACHE_NAME = 'khaznaty-offline-v7';
+const CACHE_NAME = 'khaznaty-offline-v8';
 const ASSETS = [
-  '/',
-  '/index.html',
-  '/styles.css',
-  '/crypto-engine.js',
-  '/default-data.js',
-  '/sync-engine.js',
-  '/app.js',
-  '/manifest.json'
+  './',
+  './index.html',
+  './styles.css',
+  './crypto-engine.js',
+  './default-data.js',
+  './sync-engine.js',
+  './app.js',
+  './manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -36,8 +36,11 @@ self.addEventListener('activate', (event) => {
    ويعمل من الكاش بالكامل عند عدم وجود إنترنت */
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // طلبات المزامنة الفورية تمر مباشرة للشبكة بدون كاش
-  if (new URL(event.request.url).pathname.startsWith('/sync/')) return;
+  const url = new URL(event.request.url);
+  // استثناء طلبات قواعد بيانات Firebase أو أي واجهة خارجية
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/sync/')) return;
+
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {
@@ -46,7 +49,7 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(() =>
-        caches.match(event.request).then((r) => r || caches.match('/index.html'))
+        caches.match(event.request).then((r) => r || caches.match('./index.html'))
       )
   );
 });
