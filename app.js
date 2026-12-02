@@ -2069,11 +2069,15 @@ const App = {
               <button class="mini-btn" onclick="App.copyText('${SyncEngine.joinCode()}')">📋 نسخ</button>
             </div>
           </div>` : ''}
-          <button class="btn btn-danger" onclick="App.leaveSyncFamily()">⏹ إيقاف المزامنة على هذا الجهاز</button>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="App.openFirebaseSettingsModal()">🔥 إعدادات Firebase</button>
+            <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.leaveSyncFamily()">⏹ إيقاف المزامنة</button>
+          </div>
         ` : `
           <div class="form-hint" style="margin-bottom:12px">كل فرد على هاتفه، والبيانات العائلية (العُهَد والملخصات والتنبيهات والطلبات) تتزامن فورياً عند توفر الإنترنت — مشفرة على الجهاز قبل الإرسال، والبطاقات والأرقام السرية <b>لا تُرفع أبداً</b></div>
           ${isAdmin ? `<button class="btn btn-primary" onclick="App.createSyncFamily()">🚀 إنشاء عائلة متزامنة (أنت المدير)</button>` : ''}
           <button class="btn btn-secondary" onclick="App.openJoinFamilyModal()">🔗 الانضمام بكود عائلة</button>
+          <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.openFirebaseSettingsModal()">🔥 فحص / إعدادات Firebase</button>
         `}
       </div>
 
@@ -2129,6 +2133,55 @@ const App = {
           💡 ثبّته على الشاشة الرئيسية: من المتصفح اختر "إضافة إلى الشاشة الرئيسية"
         </div>
       </div>`;
+  },
+
+  /* ---- إعدادات وفحص Firebase ---- */
+  openFirebaseSettingsModal() {
+    const cur = SyncEngine.getDbUrl();
+    const projId = 'alkhazna-e3861';
+    this.openModal(`
+      <div class="modal-title">🔥 إعدادات مزامنة Firebase</div>
+      <div class="form-hint" style="margin-bottom:12px">
+        مشروعك: <b>${projId}</b><br>
+        المزامنة مجانية 100% وبدون بطاقة. البيانات مشفرة محلياً (E2E) ولا يمكن لأحد قراءتها.
+      </div>
+      <div class="form-group">
+        <label class="form-label">رابط قاعدة بيانات Firebase (Realtime Database)</label>
+        <input class="form-input" id="fb-url" value="${this.esc(cur)}" style="direction:ltr;font-size:13px" placeholder="https://....firebasedatabase.app">
+      </div>
+      <div class="form-hint" style="margin-bottom:6px">خيارات سريعة حسب المنطقة التي اخترتها في Firebase:</div>
+      <div class="chips-row" style="margin-bottom:12px">
+        <button class="chip" onclick="document.getElementById('fb-url').value='https://${projId}-default-rtdb.europe-west1.firebasedatabase.app'">🇪🇺 أوروبا (europe-west1)</button>
+        <button class="chip" onclick="document.getElementById('fb-url').value='https://${projId}-default-rtdb.firebaseio.com'">🇺🇸 أمريكا (us-central1)</button>
+      </div>
+      <div id="fb-test-res" style="margin-bottom:12px;font-size:13px;line-height:1.6"></div>
+      <button class="btn btn-secondary" onclick="App.testFirebaseConnection()">⚡ اختبار الاتصال بقاعدة البيانات</button>
+      <button class="btn btn-primary" style="margin-top:8px" onclick="App.saveFirebaseSettings()">💾 حفظ وتطبيق الرابط ✔</button>
+    `);
+  },
+
+  async testFirebaseConnection() {
+    const url = document.getElementById('fb-url').value.trim();
+    const resBox = document.getElementById('fb-test-res');
+    resBox.innerHTML = '⏳ جاري فحص الاتصال...';
+    SyncEngine.setDbUrl(url);
+    const test = await SyncEngine.testConnection();
+    if (test.ok) {
+      resBox.innerHTML = '<span style="color:var(--primary);font-weight:bold">🟢 متصل بنجاح! قاعدة البيانات جاهزة ونشطة على Firebase.</span>';
+    } else {
+      resBox.innerHTML = `<span style="color:var(--danger);font-weight:bold">⚠️ ${test.error}</span><br><small style="color:var(--text-muted)">تأكد أنك أنشأت Realtime Database في كونسول Firebase بالضغط على Build ثم Realtime Database ثم Create database.</small>`;
+    }
+  },
+
+  saveFirebaseSettings() {
+    const url = document.getElementById('fb-url').value.trim();
+    SyncEngine.setDbUrl(url);
+    if (SyncEngine.isOn()) {
+      SyncEngine.pullState().then(() => SyncEngine.connect());
+    }
+    this.closeModal();
+    this.renderTab();
+    this.toast('✔ تم حفظ إعدادات Firebase');
   },
 
   /* ---- إعداد المزامنة الفورية ---- */
