@@ -189,7 +189,7 @@ const App = {
     const cat = this.catById(catId);
     meta.users.filter(u => u.role === 'admin').forEach(admin => {
       this.pushNotif(admin.id, '💸',
-        `${me.avatar} ${me.name} صرف ${this.fmt(amount)} ج.م من العهدة — ${note || cat.name}`);
+        `${this.avatarMini(me.avatar)} ${me.name} صرف ${this.fmt(amount)} ج.م من العهدة — ${note || cat.name}`);
     });
   },
 
@@ -271,6 +271,123 @@ const App = {
     }[c]));
   },
 
+  /* ---------------- التعامل مع الصور والرموز التعبيرية ---------------- */
+  avatarHtml(avatar, extraStyle = '') {
+    if (!avatar) return '👤';
+    if (typeof avatar === 'string' && (avatar.startsWith('data:image/') || avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('blob:'))) {
+      return `<img src="${avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;${extraStyle}">`;
+    }
+    return avatar;
+  },
+
+  avatarMini(avatar) {
+    if (!avatar) return '👤';
+    if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
+      return `<img src="${avatar}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;display:inline-block;margin-left:4px;border:1px solid rgba(0,0,0,.15)">`;
+    }
+    return avatar;
+  },
+
+  // ضغط وتصغير وقص الصورة لتكون مربعة وخفيفة وسريعة في المزامنة
+  processImageFile(file, maxWidth = 160, maxHeight = 160, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith('image/')) {
+        return reject(new Error('يرجى اختيار ملف صورة صالح'));
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const w = img.width;
+          const h = img.height;
+          const size = Math.min(w, h);
+          const startX = (w - size) / 2;
+          const startY = (h - size) / 2;
+          canvas.width = maxWidth;
+          canvas.height = maxHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, startX, startY, size, size, 0, 0, maxWidth, maxHeight);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(dataUrl);
+        };
+        img.onerror = () => reject(new Error('فشل قراءة الصورة'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('فشل قراءة الملف'));
+      reader.readAsDataURL(file);
+    });
+  },
+
+  // واجهة موحدة لاختيار أو التقاط الصورة
+  avatarPickerHtml(prefix, initialAvatar = '👨') {
+    const isImg = initialAvatar && typeof initialAvatar === 'string' && initialAvatar.startsWith('data:image/');
+    return `
+      <div class="avatar-picker-box">
+        <div class="avatar-preview" id="${prefix}-preview">
+          ${this.avatarHtml(initialAvatar)}
+        </div>
+        <div class="avatar-actions-btns">
+          <input type="file" id="${prefix}-file-cam" accept="image/*" capture="user" style="display:none" onchange="App.handleAvatarFileInput(this, '${prefix}')">
+          <input type="file" id="${prefix}-file-gallery" accept="image/*" style="display:none" onchange="App.handleAvatarFileInput(this, '${prefix}')">
+          <input type="hidden" id="${prefix}-avatar-val" value="${this.esc(initialAvatar)}">
+
+          <button type="button" class="avatar-btn" onclick="document.getElementById('${prefix}-file-cam').click()">
+            📸 التقاط بالكاميرا
+          </button>
+          <button type="button" class="avatar-btn" onclick="document.getElementById('${prefix}-file-gallery').click()">
+            🖼️ اختيار صورة من الجهاز
+          </button>
+          <button type="button" class="avatar-btn" id="${prefix}-reset-btn" style="color:var(--danger);font-size:11px;${isImg ? '' : 'display:none'}" onclick="App.resetAvatarToEmoji('${prefix}')">
+            ❌ إزالة الصورة واستخدام رمز
+          </button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">أو اختر رمزاً تعبيرياً سريعاً:</div>
+      <div class="chips-row" id="${prefix}-avatars">
+        ${DefaultData.avatars.map(a => `
+          <button type="button" class="chip ${(!isImg && initialAvatar === a) ? 'selected' : ''}" data-av="${a}" onclick="App.pickEmojiAvatar(this, '${prefix}')" style="font-size:20px;padding:6px 10px">${a}</button>
+        `).join('')}
+      </div>
+    `;
+  },
+
+  async handleAvatarFileInput(inputEl, prefix) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await this.processImageFile(file);
+      document.getElementById(`${prefix}-avatar-val`).value = dataUrl;
+      document.getElementById(`${prefix}-preview`).innerHTML = this.avatarHtml(dataUrl);
+      const resetBtn = document.getElementById(`${prefix}-reset-btn`);
+      if (resetBtn) resetBtn.style.display = 'flex';
+      document.querySelectorAll(`#${prefix}-avatars .chip`).forEach(c => c.classList.remove('selected'));
+      this.toast('📸 تم ضبط الصورة بنجاح');
+    } catch (err) {
+      this.toast(err.message || 'فشل تحميل الصورة', 'error');
+    }
+  },
+
+  pickEmojiAvatar(chipEl, prefix) {
+    const emoji = chipEl.dataset.av;
+    document.getElementById(`${prefix}-avatar-val`).value = emoji;
+    document.getElementById(`${prefix}-preview`).innerHTML = emoji;
+    const resetBtn = document.getElementById(`${prefix}-reset-btn`);
+    if (resetBtn) resetBtn.style.display = 'none';
+    document.querySelectorAll(`#${prefix}-avatars .chip`).forEach(c => c.classList.remove('selected'));
+    chipEl.classList.add('selected');
+  },
+
+  resetAvatarToEmoji(prefix) {
+    const def = '👤';
+    document.getElementById(`${prefix}-avatar-val`).value = def;
+    document.getElementById(`${prefix}-preview`).innerHTML = def;
+    const resetBtn = document.getElementById(`${prefix}-reset-btn`);
+    if (resetBtn) resetBtn.style.display = 'none';
+    document.querySelectorAll(`#${prefix}-avatars .chip`).forEach(c => c.classList.toggle('selected', c.dataset.av === def));
+    this.toast('تمت العودة للرمز التعبيري');
+  },
+
   /* ---------------- تفضيلات المظهر (آمنة — لا تمس البيانات) ---------------- */
   getPrefs() {
     try { return { theme: 'green', logo: '🔐', font: 'normal', ...(JSON.parse(localStorage.getItem('khaznaty_prefs')) || {}) }; }
@@ -348,10 +465,8 @@ const App = {
             <input class="form-input" id="ob-name" placeholder="مثال: محمد" value="">
           </div>
           <div class="form-group">
-            <label class="form-label" style="color:#fff">اختر رمزاً</label>
-            <div class="chips-row" id="ob-avatars">
-              ${DefaultData.avatars.map((a, i) => `<button class="chip ${i === 0 ? 'selected' : ''}" data-av="${a}" onclick="App.pickChip(this,'#ob-avatars')" style="font-size:20px">${a}</button>`).join('')}
-            </div>
+            <label class="form-label" style="color:#fff">صورتك الشخصية أو رمزك</label>
+            ${this.avatarPickerHtml('ob', '👨')}
           </div>
           <div class="form-group">
             <label class="form-label" style="color:#fff">رمز PIN سري (4 أرقام أو أكثر)</label>
@@ -376,7 +491,7 @@ const App = {
     const name = $('#ob-name').value.trim();
     const pin = $('#ob-pin').value.trim();
     const pin2 = $('#ob-pin2').value.trim();
-    const avatar = document.querySelector('#ob-avatars .chip.selected')?.dataset.av || '👨';
+    const avatar = $('#ob-avatar-val')?.value || '👨';
     const role = document.querySelector('#ob-role .chip.selected')?.dataset.r || 'admin';
     const famCode = $('#ob-famcode')?.value.trim() || '';
     const err = $('#ob-err');
@@ -418,7 +533,7 @@ const App = {
         <div class="users-grid">
           ${meta.users.map(u => `
             <div class="user-chip ${u.id === sel ? 'selected' : ''}" onclick="App.renderLockScreen('${u.id}')">
-              <span class="avatar">${u.avatar}</span>
+              <span class="avatar">${this.avatarHtml(u.avatar)}</span>
               <div class="uname">${this.esc(u.name)}</div>
               <div class="urole">${u.role === 'admin' ? '👑 المدير' : 'فرد العائلة'}</div>
             </div>`).join('')}
@@ -551,7 +666,7 @@ const App = {
       <header class="app-header">
         <div class="header-top">
           <div class="header-user">
-            <div class="header-avatar">${u.avatar}</div>
+            <div class="header-avatar">${this.avatarHtml(u.avatar)}</div>
             <div>
               <div class="header-name">أهلاً، ${this.esc(u.name)}</div>
               <div class="header-role">${u.role === 'admin' ? '👑 مدير العائلة' : 'حساب شخصي خاص'} · ${window.SyncEngine?.isOn() ? (SyncEngine.online ? '🟢 مزامنة فورية' : '🟡 أوفلاين — سيُزامن تلقائياً') : '📴 يعمل بدون إنترنت'}</div>
@@ -713,7 +828,7 @@ const App = {
         const spent = (s && s.month === m) ? s.expense : 0;
         const given = allow.filter(a => a.to === u.id && a.date.startsWith(m)).reduce((x, a) => x + a.amount, 0);
         return `<div class="member-summary">
-          <div class="ms-avatar">${u.avatar}</div>
+          <div class="ms-avatar">${this.avatarHtml(u.avatar)}</div>
           <div class="ms-info"><div class="ms-name">${this.esc(u.name)} ${u.remote ? '<span class="badge blue">📱 هاتفه الخاص</span>' : ''}</div>
           <div class="ms-meta">عهدة الشهر: ${this.fmt(given)} ج.م</div></div>
           <div class="ms-amounts">
@@ -738,7 +853,7 @@ const App = {
     const totalSpent = spends.reduce((s, t) => s + t.amount, 0);
     const remaining = totalGiven - totalSpent;
     this.openModal(`
-      <div class="modal-title">📜 سجل عهدة ${u.avatar} ${this.esc(u.name)}</div>
+      <div class="modal-title">📜 سجل عهدة ${this.avatarMini(u.avatar)} ${this.esc(u.name)}</div>
       <div style="display:flex;gap:8px;text-align:center;margin-bottom:14px">
         <div style="flex:1;background:#d1fae5;border-radius:12px;padding:10px">
           <div style="font-size:10px;color:#047857;font-weight:700">إجمالي العُهَد</div>
@@ -813,7 +928,7 @@ const App = {
       ${pending.map(r => `
         <div style="padding:10px 0;border-bottom:1px solid var(--border)">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-            <div class="ms-avatar" style="width:40px;height:40px;font-size:20px">${r.fromAvatar || '👤'}</div>
+            <div class="ms-avatar" style="width:40px;height:40px;font-size:20px">${this.avatarHtml(r.fromAvatar || '👤')}</div>
             <div style="flex:1">
               <div class="acc-name">${this.esc(r.fromName)} يطلب <b style="color:var(--danger)">${this.fmt(r.amount)} ج.م</b> خارج العهدة</div>
               <div class="acc-type">السبب: ${this.esc(r.reason)} · ${r.date}</div>
@@ -882,7 +997,7 @@ const App = {
     const meta = this.getMeta();
     const adminIds = new Set(meta.users.filter(u => u.role === 'admin').map(u => u.id));
     Object.values(this.getDirectory()).filter(p => p.role === 'admin').forEach(p => adminIds.add(p.id));
-    adminIds.forEach(aid => this.pushNotif(aid, '📨', `${me.avatar} ${me.name} يطلب تصريح صرف ${this.fmt(amount)} ج.م — ${reason}`));
+    adminIds.forEach(aid => this.pushNotif(aid, '📨', `${this.avatarMini(me.avatar)} ${me.name} يطلب تصريح صرف ${this.fmt(amount)} ج.م — ${reason}`));
     this.closeModal(); this.renderTab();
     this.toast('📤 تم إرسال طلبك للمدير');
   },
@@ -2243,7 +2358,7 @@ const App = {
         const spent = (s && s.month === m) ? s.expense : 0;
         const given = allow.filter(a => a.to === u.id && a.date.startsWith(m)).reduce((x, a) => x + a.amount, 0);
         return `<div class="member-summary">
-          <div class="ms-avatar">${u.avatar}</div>
+          <div class="ms-avatar">${this.avatarHtml(u.avatar)}</div>
           <div class="ms-info">
             <div class="ms-name">${this.esc(u.name)}</div>
             <div class="ms-meta">عهدة الشهر: ${this.fmt(given)} · صرف: ${this.fmt(spent)}</div>
@@ -2273,10 +2388,8 @@ const App = {
         <input class="form-input" id="am-name" placeholder="اسم الفرد">
       </div>
       <div class="form-group">
-        <label class="form-label">الرمز التعبيري</label>
-        <div class="chips-row" id="am-avatars">
-          ${DefaultData.avatars.map((a, i) => `<button class="chip ${i === 1 ? 'selected' : ''}" data-av="${a}" onclick="App.pickChip(this,'#am-avatars')" style="font-size:20px">${a}</button>`).join('')}
-        </div>
+        <label class="form-label">صورة أو رمز الفرد</label>
+        ${this.avatarPickerHtml('am', '👤')}
       </div>
       <div class="form-group">
         <label class="form-label">رمز PIN مبدئي للفرد (4 أرقام+)</label>
@@ -2290,13 +2403,18 @@ const App = {
     this.pickChip(el, '#am-presets');
     $('#am-name').value = el.dataset.n;
     const av = el.dataset.a;
+    this.resetAvatarToEmoji('am');
+    const valEl = document.getElementById('am-avatar-val');
+    if (valEl) valEl.value = av;
+    const prevEl = document.getElementById('am-preview');
+    if (prevEl) prevEl.innerHTML = av;
     document.querySelectorAll('#am-avatars .chip').forEach(c => c.classList.toggle('selected', c.dataset.av === av));
   },
 
   async addMember() {
     const name = $('#am-name').value.trim();
     const pin = $('#am-pin').value.trim();
-    const avatar = document.querySelector('#am-avatars .chip.selected')?.dataset.av || '👤';
+    const avatar = $('#am-avatar-val')?.value || '👤';
     if (!name) { this.toast('اكتب اسم الفرد', 'error'); return; }
     if (pin.length < 4 || !/^\d+$/.test(pin)) { this.toast('الرمز 4 أرقام على الأقل', 'error'); return; }
     const meta = this.getMeta();
@@ -2326,7 +2444,7 @@ const App = {
   openPayAllowanceModal(memberId, preAmount = '', preNote = '') {
     const u = this.findMember(memberId);
     this.openModal(`
-      <div class="modal-title">💰 دفع عهدة لـ ${u.avatar} ${this.esc(u.name)}</div>
+      <div class="modal-title">💰 دفع عهدة لـ ${this.avatarMini(u.avatar)} ${this.esc(u.name)}</div>
       <div class="form-group">
         <label class="form-label">مبلغ العهدة (ج.م)</label>
         <input class="form-input" id="aw-amount" type="number" inputmode="decimal" placeholder="0" value="${preAmount}" style="text-align:center;font-size:22px;font-weight:800">
@@ -2402,18 +2520,16 @@ const App = {
         <input class="form-input" id="pf-name" value="${this.esc(u.name)}">
       </div>
       <div class="form-group">
-        <label class="form-label">الصورة (الرمز التعبيري)</label>
-        <div class="chips-row" id="pf-avatars">
-          ${DefaultData.avatars.map(a => `<button class="chip ${u.avatar === a ? 'selected' : ''}" data-av="${a}" onclick="App.pickChip(this,'#pf-avatars')" style="font-size:20px">${a}</button>`).join('')}
-        </div>
+        <label class="form-label">الصورة الشخصية أو الرمز</label>
+        ${this.avatarPickerHtml('pf', u.avatar)}
       </div>
-      <button class="btn btn-primary" onclick="App.saveProfile()">حفظ ✔</button>`);
+      <button class="btn btn-primary" onclick="App.saveProfile()">حفظ التعديلات ✔</button>`);
   },
 
   async saveProfile() {
     const name = $('#pf-name').value.trim();
     if (!name) { this.toast('اكتب الاسم', 'error'); return; }
-    const avatar = document.querySelector('#pf-avatars .chip.selected')?.dataset.av || '👤';
+    const avatar = $('#pf-avatar-val')?.value || '👤';
     const meta = this.getMeta();
     const u = meta.users.find(x => x.id === this.session.userId);
     u.name = name; u.avatar = avatar;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khaznaty-offline-v8';
+const CACHE_NAME = 'khaznaty-offline-v9';
 const ASSETS = [
   './',
   './index.html',

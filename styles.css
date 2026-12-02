@@ -130,7 +130,17 @@ html, body {
   border-color: var(--gold);
   transform: scale(.97);
 }
-.user-chip .avatar { font-size: 36px; display: block; margin-bottom: 8px; }
+.user-chip .avatar {
+  font-size: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 8px;
+  border-radius: 16px;
+  overflow: hidden;
+}
 .user-chip .uname { font-size: 13px; font-weight: 700; }
 .user-chip .urole { font-size: 10px; color: #d9c79a; margin-top: 2px; }
 
@@ -175,6 +185,7 @@ html, body {
   background: rgba(247, 244, 234, .14); display: flex;
   align-items: center; justify-content: center; font-size: 24px;
   border: 1px solid rgba(247, 244, 234, .12);
+  overflow: hidden;
 }
 .header-name { font-size: 15px; font-weight: 800; }
 .header-role { font-size: 11px; color: #c9ddc9; }
@@ -437,6 +448,7 @@ html, body {
 .ms-avatar {
   width: 46px; height: 46px; border-radius: 15px; font-size: 24px;
   background: var(--primary-light); display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
 }
 .ms-info { flex: 1; }
 .ms-name { font-size: 14px; font-weight: 800; }
@@ -508,3 +520,73 @@ html, body {
   border: 1.5px solid #e4d3a8;
 }
 .luxury-card .card-title { color: #8a6420; }
+
+/* مكوّن اختيار والتقاط صورة المستخدم */
+.avatar-picker-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--input-bg);
+  border: 1.5px dashed var(--border);
+  padding: 12px;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+.avatar-preview {
+  width: 66px;
+  height: 66px;
+  border-radius: 18px;
+  background: rgba(0,0,0,.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid var(--border);
+}
+.avatar-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.avatar-actions-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+.avatar-btn {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  transition: .15s;
+}
+.avatar-btn:active {
+  transform: scale(.97);
+  background: var(--primary-light);
+}
+
+.lock-screen .avatar-picker-box {
+  background: rgba(255, 253, 247, .1);
+  border-color: rgba(244, 239, 227, .25);
+  color: #f7f4ea;
+}
+.lock-screen .avatar-btn {
+  background: rgba(255, 253, 247, .15);
+  color: #f7f4ea;
+  border-color: rgba(244, 239, 227, .25);
+}
+
+
