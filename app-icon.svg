@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a004e"/>
+      <stop offset="50%" stop-color="#4f008c"/>
+      <stop offset="100%" stop-color="#1d0034"/>
+    </linearGradient>
+
+    <!-- Metallic Gold Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff2b2"/>
+      <stop offset="35%" stop-color="#e5b342"/>
+      <stop offset="70%" stop-color="#b88628"/>
+      <stop offset="100%" stop-color="#ffd966"/>
+    </linearGradient>
+
+    <!-- Soft Glow -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Squircle Base -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)"/>
+
+  <!-- Subtle Inner Border -->
+  <rect x="12" y="12" width="488" height="488" rx="118" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="4"/>
+
+  <!-- Geometric Vault Shield (Outer) -->
+  <path d="M256 96 L376 156 V266 C376 346 256 416 256 416 C256 416 136 346 136 266 V156 Z"
+        fill="none"
+        stroke="url(#goldGrad)"
+        stroke-width="16"
+        stroke-linejoin="round"
+        filter="url(#glow)"/>
+
+  <!-- Inner Security Core -->
+  <circle cx="256" cy="236" r="46" fill="none" stroke="url(#goldGrad)" stroke-width="14"/>
+  <circle cx="256" cy="236" r="18" fill="url(#goldGrad)"/>
+  <path d="M256 254 L256 316" stroke="url(#goldGrad)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Micro Accent Nodes -->
+  <circle cx="256" cy="148" r="7" fill="#00c48c"/>
+  <circle cx="330" cy="186" r="6" fill="rgba(255,255,255,0.7)"/>
+  <circle cx="182" cy="186" r="6" fill="rgba(255,255,255,0.7)"/>
+</svg>

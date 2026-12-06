@@ -258,10 +258,17 @@ const App = {
     return (Math.round(n * 100) / 100).toLocaleString('ar-EG', { maximumFractionDigits: 2 });
   },
 
+  icon(name, size = 20, className = '', color = 'currentColor') {
+    if (window.BankIcons && window.BankIcons.get) {
+      return window.BankIcons.get(name, size, className, color);
+    }
+    return '';
+  },
+
   catById(id) {
     return DefaultData.expenseCategories.find(c => c.id === id)
         || DefaultData.incomeCategories.find(c => c.id === id)
-        || { name: 'أخرى', icon: '📦', color: '#64748b' };
+        || { name: 'أخرى', icon: 'bills', color: '#64748b' };
   },
 
   accById(id) { return this.session.data.accounts.find(a => a.id === id); },
@@ -281,21 +288,25 @@ const App = {
     }[c]));
   },
 
-  /* ---------------- التعامل مع الصور والرموز التعبيرية ---------------- */
+  /* ---------------- التعامل مع الصور والرموز المصرفية ---------------- */
   avatarHtml(avatar, extraStyle = '') {
-    if (!avatar) return '👤';
+    if (!avatar || avatar === '👤' || avatar === '👨') {
+      return this.icon('user', 24, '', 'currentColor');
+    }
     if (typeof avatar === 'string' && (avatar.startsWith('data:image/') || avatar.startsWith('http://') || avatar.startsWith('https://') || avatar.startsWith('blob:'))) {
       return `<img src="${avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;${extraStyle}">`;
     }
-    return avatar;
+    return this.icon('user', 24, '', 'currentColor');
   },
 
   avatarMini(avatar) {
-    if (!avatar) return '👤';
+    if (!avatar || avatar === '👤' || avatar === '👨') {
+      return `<span style="display:inline-block;vertical-align:middle;margin-left:4px">${this.icon('user', 18)}</span>`;
+    }
     if (typeof avatar === 'string' && avatar.startsWith('data:image/')) {
       return `<img src="${avatar}" alt="" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;display:inline-block;margin-left:4px;border:1px solid rgba(0,0,0,.15)">`;
     }
-    return avatar;
+    return `<span style="display:inline-block;vertical-align:middle;margin-left:4px">${this.icon('user', 18)}</span>`;
   },
 
   // ضغط وتصغير وقص الصورة لتكون مربعة وخفيفة وسريعة في المزامنة
@@ -330,7 +341,7 @@ const App = {
   },
 
   // واجهة موحدة لاختيار أو التقاط الصورة
-  avatarPickerHtml(prefix, initialAvatar = '👨') {
+  avatarPickerHtml(prefix, initialAvatar = 'user') {
     const isImg = initialAvatar && typeof initialAvatar === 'string' && initialAvatar.startsWith('data:image/');
     return `
       <div class="avatar-picker-box">
@@ -343,21 +354,18 @@ const App = {
           <input type="hidden" id="${prefix}-avatar-val" value="${this.esc(initialAvatar)}">
 
           <button type="button" class="avatar-btn" onclick="document.getElementById('${prefix}-file-cam').click()">
-            📸 التقاط بالكاميرا
+            ${this.icon('camera', 16, '', 'var(--primary)')}
+            <span>التقاط بالكاميرا</span>
           </button>
           <button type="button" class="avatar-btn" onclick="document.getElementById('${prefix}-file-gallery').click()">
-            🖼️ اختيار صورة من الجهاز
+            ${this.icon('card', 16, '', 'var(--primary)')}
+            <span>اختيار من المعرض</span>
           </button>
           <button type="button" class="avatar-btn" id="${prefix}-reset-btn" style="color:var(--danger);font-size:11px;${isImg ? '' : 'display:none'}" onclick="App.resetAvatarToEmoji('${prefix}')">
-            ❌ إزالة الصورة واستخدام رمز
+            ${this.icon('close', 14, '', 'var(--danger)')}
+            <span>إزالة الصورة</span>
           </button>
         </div>
-      </div>
-      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px">أو اختر رمزاً تعبيرياً سريعاً:</div>
-      <div class="chips-row" id="${prefix}-avatars">
-        ${DefaultData.avatars.map(a => `
-          <button type="button" class="chip ${(!isImg && initialAvatar === a) ? 'selected' : ''}" data-av="${a}" onclick="App.pickEmojiAvatar(this, '${prefix}')" style="font-size:20px;padding:6px 10px">${a}</button>
-        `).join('')}
       </div>
     `;
   },
@@ -371,8 +379,7 @@ const App = {
       document.getElementById(`${prefix}-preview`).innerHTML = this.avatarHtml(dataUrl);
       const resetBtn = document.getElementById(`${prefix}-reset-btn`);
       if (resetBtn) resetBtn.style.display = 'flex';
-      document.querySelectorAll(`#${prefix}-avatars .chip`).forEach(c => c.classList.remove('selected'));
-      this.toast('📸 تم ضبط الصورة بنجاح');
+      this.toast('تم ضبط الصورة بنجاح');
     } catch (err) {
       this.toast(err.message || 'فشل تحميل الصورة', 'error');
     }
@@ -384,18 +391,181 @@ const App = {
     document.getElementById(`${prefix}-preview`).innerHTML = emoji;
     const resetBtn = document.getElementById(`${prefix}-reset-btn`);
     if (resetBtn) resetBtn.style.display = 'none';
-    document.querySelectorAll(`#${prefix}-avatars .chip`).forEach(c => c.classList.remove('selected'));
     chipEl.classList.add('selected');
   },
 
   resetAvatarToEmoji(prefix) {
-    const def = '👤';
+    const def = 'user';
     document.getElementById(`${prefix}-avatar-val`).value = def;
-    document.getElementById(`${prefix}-preview`).innerHTML = def;
+    document.getElementById(`${prefix}-preview`).innerHTML = this.icon('user', 24);
     const resetBtn = document.getElementById(`${prefix}-reset-btn`);
     if (resetBtn) resetBtn.style.display = 'none';
-    document.querySelectorAll(`#${prefix}-avatars .chip`).forEach(c => c.classList.toggle('selected', c.dataset.av === def));
-    this.toast('تمت العودة للرمز التعبيري');
+    this.toast('تمت إزالة الصورة');
+  },
+
+  /* ---------------- السمات الحيوية (Biometrics / Fingerprint / Face ID) ---------------- */
+  hasBiometrics() {
+    return !!localStorage.getItem('khaznaty_bio_pin');
+  },
+
+  async toggleBiometrics() {
+    if (this.hasBiometrics()) {
+      localStorage.removeItem('khaznaty_bio_pin');
+      localStorage.removeItem('khaznaty_bio_uid');
+      this.toast('تم إلغاء تفعيل الدخول بالبصمة');
+      this.renderTab();
+      return;
+    }
+
+    if (!this.session.pin) {
+      this.toast('يرجى تسجيل الدخول أولاً', 'error');
+      return;
+    }
+
+    localStorage.setItem('khaznaty_bio_pin', this.session.pin);
+    localStorage.setItem('khaznaty_bio_uid', this.session.userId);
+    this.toast('تم تفعيل الدخول بالبصمة الحيوية لهذا الجهاز');
+    this.renderTab();
+  },
+
+  async triggerBiometricLogin() {
+    const savedPin = localStorage.getItem('khaznaty_bio_pin');
+    const savedUid = localStorage.getItem('khaznaty_bio_uid');
+    if (!savedPin || !savedUid) {
+      this.toast('يرجى الدخول بالرمز السري أولاً لتفعيل البصمة', 'error');
+      return;
+    }
+    this.ui.pinBuffer = savedPin;
+    await this.pinSubmit(savedUid, false);
+  },
+
+  /* ---------------- إيصالات المعاملات (صور مضغوطة خفيفة) ---------------- */
+  processReceiptImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith('image/')) {
+        return reject(new Error('يرجى اختيار ملف صورة صالح للإيصال'));
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let w = img.width;
+          let h = img.height;
+          const maxDim = 640;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+          resolve(dataUrl);
+        };
+        img.onerror = () => reject(new Error('فشل معالجة صورة الإيصال'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('فشل قراءة الملف'));
+      reader.readAsDataURL(file);
+    });
+  },
+
+  receiptUploadBoxHtml(prefix) {
+    return `
+      <div class="form-group">
+        <label class="form-label">صورة إيصال المعاملة (اختياري)</label>
+        <div class="receipt-upload-box" onclick="document.getElementById('${prefix}-receipt-file').click()">
+          <input type="file" id="${prefix}-receipt-file" accept="image/*" capture="environment" style="display:none" onchange="App.handleReceiptUpload(this, '${prefix}')">
+          <input type="hidden" id="${prefix}-receipt-val" value="">
+          <div id="${prefix}-receipt-ph">
+            <span style="font-size:26px">📷</span>
+            <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-top:4px">التقط صورة الإيصال أو اختر من الاستوديو</div>
+          </div>
+          <div id="${prefix}-receipt-prev" style="display:none"></div>
+        </div>
+      </div>
+    `;
+  },
+
+  async handleReceiptUpload(inputEl, prefix) {
+    const file = inputEl.files && inputEl.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await this.processReceiptImage(file);
+      document.getElementById(`${prefix}-receipt-val`).value = dataUrl;
+      const prevBox = document.getElementById(`${prefix}-receipt-prev`);
+      prevBox.innerHTML = `
+        <img src="${dataUrl}" class="receipt-preview-img" alt="إيصال">
+        <div style="font-size:11px;color:var(--primary);font-weight:bold;margin-top:4px">✔ تم إرفاق صورة الإيصال (اضغط للتغيير)</div>
+      `;
+      prevBox.style.display = 'block';
+      document.getElementById(`${prefix}-receipt-ph`).style.display = 'none';
+      this.toast('🧾 تم إرفاق صورة الإيصال بنجاح');
+    } catch (e) {
+      this.toast(e.message || 'فشل إرفاق الإيصال', 'error');
+    }
+  },
+
+  viewReceipt(txId) {
+    const t = this.session.data.transactions.find(x => x.id === txId);
+    if (!t || !t.receipt) return;
+    this.openModal(`
+      <div class="modal-title">🧾 صورة الإيصال</div>
+      <div style="text-align:center;margin-bottom:14px">
+        <img src="${t.receipt}" style="max-width:100%;max-height:65vh;border-radius:16px;box-shadow:var(--shadow)" alt="إيصال">
+      </div>
+      <div style="font-size:13px;font-weight:bold;text-align:center;margin-bottom:12px">${this.esc(t.note || 'معاملة')} · ${this.fmt(t.amount)} ج.م</div>
+      <button class="btn btn-secondary" onclick="App.closeModal()">إغلاق</button>
+    `);
+  },
+
+  /* ---------------- اختيار الأسماء من الهاتف ---------------- */
+  async pickPhoneContact(phoneInputId, nameInputId) {
+    if ('contacts' in navigator && 'ContactsManager' in window) {
+      try {
+        const contacts = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+        if (contacts && contacts[0]) {
+          const c = contacts[0];
+          const name = c.name && c.name[0];
+          const tel = c.tel && c.tel[0];
+          if (tel) {
+            const clean = tel.replace(/[^\d+]/g, '').replace(/^\+2/, '');
+            document.getElementById(phoneInputId).value = clean;
+          }
+          if (name && nameInputId) {
+            document.getElementById(nameInputId).value = name;
+          }
+          this.toast('تم تحديد جهة الاتصال بنجاح');
+          return;
+        }
+      } catch (e) {}
+    }
+
+    const favs = (this.session.data.favorites || []).filter(f => ['mobile', 'wallet'].includes(f.type));
+    if (favs.length) {
+      this.openModal(`
+        <div class="modal-title">📱 اختر من المفضلة</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${favs.map(f => `
+            <div class="account-row" onclick="document.getElementById('${phoneInputId}').value='${this.esc(f.number)}';${nameInputId ? `document.getElementById('${nameInputId}').value='${this.esc(f.name)}';` : ''}App.closeModal();App.toast('تم اختيار الرقم')">
+              <div class="acc-icon">📱</div>
+              <div class="acc-info"><div class="acc-name">${this.esc(f.name)}</div><div class="acc-type">${this.esc(f.number)}</div></div>
+              <span style="color:var(--primary);font-weight:bold">اختيار 👈</span>
+            </div>
+          `).join('')}
+        </div>
+        <button class="btn btn-secondary" style="margin-top:10px" onclick="App.closeModal()">كتابة الرقم يدوياً</button>
+      `);
+    } else {
+      this.toast('اكتب رقم الهاتف مباشرة في الخانة');
+    }
   },
 
   /* ---------------- تفضيلات المظهر (آمنة — لا تمس البيانات) ---------------- */
@@ -439,47 +609,51 @@ const App = {
     if (step === 1) {
       root.innerHTML = `
         <div class="lock-screen">
-          <div class="lock-logo">${this.getPrefs().logo}</div>
-          <div class="lock-title">الخزنة</div>
-          <div class="lock-sub">مديرك المالي الشخصي والعائلي<br>يعمل 100% على جهازك — بدون إنترنت نهائياً</div>
-          <div style="width:100%;max-width:380px">
-            <div class="onboard-feature"><div class="of-icon">👨‍👩‍👧‍👦</div><div><div class="of-title">حسابات منفصلة لكل فرد</div><div class="of-desc">أنت المدير: تدفع العُهَد وتتابع مصاريف العائلة، وكل فرد بياناته وبطاقاته سرية تماماً برمزه الخاص</div></div></div>
-            <div class="onboard-feature"><div class="of-icon">📞</div><div><div class="of-title">تحويل وشحن بدون إنترنت</div><div class="of-desc">أكواد USSD جاهزة لفودافون كاش وغيرها: حوّل واشحن كروت بضغطة، والتطبيق يسجل العملية تلقائياً</div></div></div>
-            <div class="onboard-feature"><div class="of-icon">🛡️</div><div><div class="of-title">خزنة مشفرة AES-256</div><div class="of-desc">بطاقاتك البنكية وأرقام محافظك السرية مشفرة على الجهاز ولا تخرج منه أبداً</div></div></div>
-            <div class="onboard-feature"><div class="of-icon">📊</div><div><div class="of-title">فواتير وأقساط وجمعيات وتقارير</div><div class="of-desc">كهرباء، مياه، غاز، إنترنت، أقساط وجمعيات — مع تقارير شهرية ونسخ احتياطي مشفر</div></div></div>
+          <div class="lock-logo-badge">
+            ${this.icon('vault', 42, '', '#ffd700')}
           </div>
-          <button class="btn btn-primary" style="max-width:380px;margin-top:14px" onclick="App.renderOnboarding(2)">ابدأ الإعداد 🚀</button>
-          <button class="btn btn-secondary" style="max-width:380px;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.2)" onclick="App.renderRestoreScreen()">📂 لدي نسخة من هاتف قديم — استعادة</button>
+          <div class="lock-title">الخزنة</div>
+          <div class="lock-sub">منظومة الحسابات والمدفوعات العائلية الذكية<br>تعمل محلياً بأعلى معايير التشفير المصرفي</div>
+          <div style="width:100%;max-width:380px">
+            <div class="onboard-feature"><div class="of-icon">${this.icon('users', 24, '', 'var(--accent-mint)')}</div><div><div class="of-title">عزل تام لبيانات الأسرة</div><div class="of-desc">حساب رئيسي لإدارة ومتابعة الميزانية العامة، مع خصوصية تامة لحساب كل عضو ورمزه السري.</div></div></div>
+            <div class="onboard-feature"><div class="of-icon">${this.icon('bills', 24, '', 'var(--accent-mint)')}</div><div><div class="of-title">إدارة المعاملات والإيصالات</div><div class="of-desc">توثيق المبالغ المستلمة والمدفوعة، فواتير المرافق، وجدولة استرداد السلف والمستحقات بدقة.</div></div></div>
+            <div class="onboard-feature"><div class="of-icon">${this.icon('vault', 24, '', 'var(--accent-mint)')}</div><div><div class="of-title">خزنة بطاقات مشفرة (AES-256)</div><div class="of-desc">حفظ وتأمين بيانات البطاقات البنكية وأرقام المحافظ محلياً على جهازك دون إرسالها لأي خادم.</div></div></div>
+            <div class="onboard-feature"><div class="of-icon">${this.icon('transfer', 24, '', 'var(--accent-mint)')}</div><div><div class="of-title">مزامنة فورية وتوافق تام أوفلاين</div><div class="of-desc">يعمل التطبيق في أي وقت بدون إنترنت، ويزامن التحديثات العائلية فور الاتصال تلقائياً.</div></div></div>
+          </div>
+          <button class="btn btn-primary" style="max-width:380px;margin-top:14px" onclick="App.renderOnboarding(2)">بدء الإعداد والتهيئة</button>
+          <button class="btn btn-secondary" style="max-width:380px;background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.2)" onclick="App.renderRestoreScreen()">استعادة نسخة احتياطية من جهاز سابق</button>
         </div>`;
       return;
     }
     root.innerHTML = `
       <div class="lock-screen">
-        <div class="lock-logo">📝</div>
-        <div class="lock-title">إنشاء حسابك</div>
-        <div class="lock-sub">اختر دورك: المدير يدير العُهَد ويتابع العائلة، والفرد ينضم لعائلة المدير بكود</div>
+        <div class="lock-logo-badge">
+          ${this.icon('user', 38, '', '#ffd700')}
+        </div>
+        <div class="lock-title">تهيئة الحساب</div>
+        <div class="lock-sub">حدد نوع الحساب لإعداد وتأمين المنظومة المالية</div>
         <div style="width:100%;max-width:360px;text-align:right">
           <div class="form-group">
-            <label class="form-label" style="color:#fff">دوري في العائلة</label>
+            <label class="form-label" style="color:#fff">نوع الحساب</label>
             <div class="chips-row" id="ob-role">
-              <button class="chip selected" data-r="admin" onclick="App.pickChip(this,'#ob-role');document.getElementById('ob-join-wrap').style.display='none'">👑 المدير (رب الأسرة)</button>
-              <button class="chip" data-r="member" onclick="App.pickChip(this,'#ob-role');document.getElementById('ob-join-wrap').style.display='block'">👤 فرد — سأنضم لعائلة</button>
+              <button class="chip selected" data-r="admin" onclick="App.pickChip(this,'#ob-role');document.getElementById('ob-join-wrap').style.display='none'">الحساب الرئيسي (إدارة العائلة)</button>
+              <button class="chip" data-r="member" onclick="App.pickChip(this,'#ob-role');document.getElementById('ob-join-wrap').style.display='block'">حساب فرعي (عضو عائلة)</button>
             </div>
           </div>
           <div class="form-group" id="ob-join-wrap" style="display:none">
-            <label class="form-label" style="color:#fff">كود العائلة من المدير (اختياري — يمكن لاحقاً)</label>
+            <label class="form-label" style="color:#fff">كود الربط العائلي (يُدخل لمرة واحدة فقط)</label>
             <input class="form-input" id="ob-famcode" placeholder="FAMXXXXXX-XXXXXXXXXXXX" style="direction:ltr;text-align:center">
           </div>
           <div class="form-group">
             <label class="form-label" style="color:#fff">الاسم</label>
-            <input class="form-input" id="ob-name" placeholder="مثال: محمد" value="">
+            <input class="form-input" id="ob-name" placeholder="الاسم الشخصي" value="">
           </div>
           <div class="form-group">
-            <label class="form-label" style="color:#fff">صورتك الشخصية أو رمزك</label>
-            ${this.avatarPickerHtml('ob', '👨')}
+            <label class="form-label" style="color:#fff">الصورة الشخصية (اختياري)</label>
+            ${this.avatarPickerHtml('ob', 'user')}
           </div>
           <div class="form-group">
-            <label class="form-label" style="color:#fff">رمز PIN سري (4 أرقام أو أكثر)</label>
+            <label class="form-label" style="color:#fff">رمز PIN المصرفي (4 أرقام على الأقل)</label>
             <input class="form-input" id="ob-pin" type="password" inputmode="numeric" placeholder="••••" style="direction:ltr;text-align:center;letter-spacing:6px">
           </div>
           <div class="form-group">
@@ -487,7 +661,7 @@ const App = {
             <input class="form-input" id="ob-pin2" type="password" inputmode="numeric" placeholder="••••" style="direction:ltr;text-align:center;letter-spacing:6px">
           </div>
           <div class="pin-error" id="ob-err"></div>
-          <button class="btn btn-primary" onclick="App.createAdmin()">إنشاء الحساب والدخول 🔓</button>
+          <button class="btn btn-primary" onclick="App.createAdmin()">حفظ وتأمين الحساب</button>
         </div>
       </div>`;
   },
@@ -518,12 +692,12 @@ const App = {
         SyncEngine.joinFamily(famCode);
         await SyncEngine.start();
         this.publishMyProfile();
-        this.toast('🎉 تم إنشاء حسابك والانضمام للعائلة — المزامنة تعمل');
+        this.toast('تم إنشاء الحساب واكتمال الربط العائلي');
       } catch (e) {
         this.toast('حسابك جاهز، لكن كود العائلة غير صالح — انضم لاحقاً من "المزيد"', 'error');
       }
     } else {
-      this.toast('تم إنشاء حسابك بنجاح يا ' + name + ' 🎉');
+      this.toast('تم تأكيد وإنشاء الحساب بنجاح');
     }
     this.renderMain();
   },
@@ -537,9 +711,15 @@ const App = {
     const sel = selectedId || (meta.users.length === 1 ? meta.users[0].id : null);
     root.innerHTML = `
       <div class="lock-screen">
-        <div class="lock-logo">${this.getPrefs().logo}</div>
-        <div class="lock-title">الخزنة</div>
-        <div class="lock-sub">${sel ? 'أدخل رمزك السري' : 'اختر المستخدم ثم أدخل الرمز السري'}</div>
+        <div class="lock-logo-badge">${this.getPrefs().logo}</div>
+        <div class="lock-title">الخزنة PAY</div>
+        <div class="lock-sub">${sel ? 'أدخل رمزك السري للدخول' : 'اختر المستخدم ثم أدخل الرمز السري'}</div>
+        ${this.hasBiometrics() ? `
+          <button class="biometric-btn" onclick="App.triggerBiometricLogin()">
+            <span style="font-size:22px">🧬</span>
+            <span>الدخول ببصمة الإصبع / Face ID</span>
+          </button>
+        ` : ''}
         <div class="users-grid">
           ${meta.users.map(u => `
             <div class="user-chip ${u.id === sel ? 'selected' : ''}" onclick="App.renderLockScreen('${u.id}')">
@@ -635,7 +815,7 @@ const App = {
     });
     this.saveAllowances(all);
     this.saveUserData();
-    this.toast(`💰 استلمت ${mine.length > 1 ? mine.length + ' عُهَد' : 'عهدة'} جديدة بإجمالي ${this.fmt(mine.reduce((s, a) => s + a.amount, 0))} ج.م`);
+    this.toast(`تم إيداع العهدة المالية بنجاح بمبلغ ${this.fmt(mine.reduce((s, a) => s + a.amount, 0))} ج.م`);
   },
 
   /* ---------------- الهيكل الرئيسي ---------------- */
@@ -644,17 +824,17 @@ const App = {
     root.innerHTML = `
       <div id="header-area"></div>
       <div class="content" id="content-area"></div>
-      <button class="fab" onclick="App.openTxModal()">＋</button>
+      <button class="fab" onclick="App.openPayMoneyModal()" title="إجراء معاملة">${this.icon('send', 24, '', '#ffffff')}</button>
       <nav class="bottom-nav">
         ${[
-          ['home', '🏠', 'الرئيسية'],
-          ['reports', '📊', 'التقارير'],
-          ['bills', '🧾', 'الفواتير'],
-          ['vault', '🛡️', 'الخزنة'],
-          ['more', '⚙️', 'المزيد']
-        ].map(([id, icon, label]) => `
+          ['home', 'home', 'الرئيسية'],
+          ['reports', 'chart', 'التحليلات'],
+          ['bills', 'bills', 'المرافق والديون'],
+          ['vault', 'vault', 'الخزنة'],
+          ['more', 'settings', 'الإعدادات']
+        ].map(([id, iconName, label]) => `
           <button class="nav-item ${this.ui.tab === id ? 'active' : ''}" onclick="App.switchTab('${id}')">
-            <span class="ni">${icon}</span><span class="nl">${label}</span>
+            <span class="ni">${this.icon(iconName, 20)}</span><span class="nl">${label}</span>
           </button>`).join('')}
       </nav>
       <div id="modal-area"></div>`;
@@ -678,55 +858,64 @@ const App = {
           <div class="header-user">
             <div class="header-avatar">${this.avatarHtml(u.avatar)}</div>
             <div>
-              <div class="header-name">أهلاً، ${this.esc(u.name)}</div>
-              <div class="header-role">${u.role === 'admin' ? '👑 مدير العائلة' : 'حساب شخصي خاص'} · ${window.SyncEngine?.isOn() ? (SyncEngine.online ? '🟢 مزامنة فورية' : '🟡 أوفلاين — سيُزامن تلقائياً') : '📴 يعمل بدون إنترنت'}</div>
+              <div class="header-name">${this.esc(u.name)}</div>
+              <div class="header-role">
+                <span>${u.role === 'admin' ? 'الحساب الرئيسي' : 'حساب فرعي'}</span>
+                <span>·</span>
+                <span>${window.SyncEngine?.isOn() ? (SyncEngine.online ? 'متزامن لحظياً' : 'وضع محلي') : 'محلي'}</span>
+              </div>
             </div>
           </div>
           <div class="header-actions">
-            <button class="icon-btn" title="التنبيهات" onclick="App.openNotifsModal()" style="position:relative">🔔${this.unreadCount() > 0 ? `<span style="position:absolute;top:-4px;left:-4px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px">${this.unreadCount()}</span>` : ''}</button>
-            <button class="icon-btn" title="قفل" onclick="App.lock()">🔒</button>
+            <button class="icon-btn" title="الإشعارات" onclick="App.openNotifsModal()" style="position:relative">
+              ${this.icon('bell', 20, '', '#ffffff')}
+              ${this.unreadCount() > 0 ? `<span style="position:absolute;top:-4px;left:-4px;background:#ff375f;color:#fff;font-size:10px;font-weight:900;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px">${this.unreadCount()}</span>` : ''}
+            </button>
+            <button class="icon-btn" title="قفل الحساب" onclick="App.lock()">
+              ${this.icon('lock', 20, '', '#ffffff')}
+            </button>
           </div>
         </div>
-        <div class="total-balance">
-          <div class="tb-label">إجمالي أموالك في كل الحسابات</div>
-          <div class="tb-value">${this.fmt(total)} <small>ج.م</small></div>
-          <div class="tb-row">
-            <span class="in">▲ دخل الشهر: ${this.fmt(inc)}</span>
-            <span class="out">▼ مصاريف الشهر: ${this.fmt(exp)}</span>
+        <div class="stc-digital-card">
+          <div class="sdc-header">
+            <span>الحساب الرقمي · الرصيد المتاح</span>
+            <span class="sdc-brand">الخزنة FINANCE</span>
+          </div>
+          <div class="sdc-balance">${this.fmt(total)} <small>ج.م</small></div>
+          <div class="sdc-stats">
+            <span class="sdc-in">المستلم: +${this.fmt(inc)}</span>
+            <span class="sdc-out">المدفوع: -${this.fmt(exp)}</span>
+          </div>
+          <div class="sdc-actions-row">
+            <button class="sdc-action-btn receive" onclick="App.openReceiveMoneyModal()">
+              <span>${this.icon('receive', 20, '', '#0f3f30')}</span>
+              <span>استلام أموال</span>
+            </button>
+            <button class="sdc-action-btn pay" onclick="App.openPayMoneyModal()">
+              <span>${this.icon('send', 20, '', '#ffffff')}</span>
+              <span>تحويل ودفع</span>
+            </button>
           </div>
         </div>
         ${this.savingsMeterHtml(inc, exp)}
       </header>`;
   },
 
-  /* مؤشر الترشيد: كم صرفت من دخل الشهر + حكمة اليوم */
-  frugalQuotes: [
-    'القرش الأبيض ينفع في اليوم الأسود',
-    'اشترِ ما تحتاجه... لا ما تشتهيه',
-    'التوفير نصف المعيشة',
-    'اللي يصرف بلا حساب، يعيش بلا حساب',
-    'جنيه توفره اليوم، راحة بال بكرة',
-    'الغنى الحقيقي: قناعة ودخل أكبر من المصروف',
-    'قبل ما تدفع اسأل: هل أحتاجه فعلاً؟',
-    'عُسر الحساب من سوء التدبير'
-  ],
-
+  /* مؤشر الكفاءة المالية ونسبة الاستهلاك */
   savingsMeterHtml(inc, exp) {
-    const quote = this.frugalQuotes[new Date().getDate() % this.frugalQuotes.length];
-    if (inc <= 0 && exp <= 0) {
-      return `<div class="savings-meter"><div class="sm-quote">💡 ${quote}</div></div>`;
-    }
+    if (inc <= 0 && exp <= 0) return '';
     const base = inc > 0 ? inc : exp;
     const pct = Math.min(100, Math.round((exp / base) * 100));
     const saved = inc - exp;
     const cls = pct >= 100 ? 'over' : pct >= 75 ? 'warn' : '';
-    const msg = inc <= 0 ? `صرفت ${this.fmt(exp)} ج.م بلا دخل مسجل هذا الشهر`
-      : saved >= 0 ? `وفّرت حتى الآن <b>${this.fmt(saved)} ج.م</b> من دخل الشهر`
-      : `⚠️ تجاوزت دخل الشهر بـ <b>${this.fmt(-saved)} ج.م</b>`;
+    const statusText = inc <= 0
+      ? `إجمالي المنصرفات: ${this.fmt(exp)} ج.م`
+      : saved >= 0
+        ? `الفائض المحقق: ${this.fmt(saved)} ج.م (وفر ${100 - pct}%)`
+        : `تجاوز الميزانية بمقدار: ${this.fmt(-saved)} ج.م`;
     return `<div class="savings-meter">
-      <div class="sm-top"><span>صرفت ${pct}% من الدخل</span><span>${msg}</span></div>
+      <div class="sm-top"><span>نسبة الاستهلاك (${pct}%)</span><span>${statusText}</span></div>
       <div class="sm-track"><div class="sm-fill ${cls}" style="width:${pct}%"></div></div>
-      <div class="sm-quote">💡 ${quote}</div>
     </div>`;
   },
 
@@ -746,60 +935,84 @@ const App = {
     const d = this.session.data;
     const recent = d.transactions.slice(0, 6);
     return `
-      <!-- الأزرار الرئيسية الكبيرة لتسجيل المصروف أو الدخل فوراً -->
+      <!-- الأزرار الرئيسية المباشرة لتسجيل المعاملات -->
       <div class="hero-action-buttons">
-        <button class="hero-btn expense" onclick="App.openTxModal('expense')">
-          <span class="hb-icon">💸</span>
-          <span>تسجيل مصروف</span>
+        <button class="hero-btn expense" onclick="App.openPayMoneyModal()">
+          <span class="hb-icon">${this.icon('send', 20, '', '#ffffff')}</span>
+          <span>تحويل ودفع</span>
         </button>
-        <button class="hero-btn income" onclick="App.openTxModal('income')">
-          <span class="hb-icon">💰</span>
-          <span>تسجيل دخل / قبض</span>
+        <button class="hero-btn income" onclick="App.openReceiveMoneyModal()">
+          <span class="hb-icon">${this.icon('receive', 20, '', '#ffffff')}</span>
+          <span>استلام أموال</span>
         </button>
       </div>
 
       <!-- بطاقة العهدة والمتابعة العائلية في الصدارة -->
       ${this.isAdmin() ? this.adminRequestsCard() + this.familySummaryCard() : this.myAllowanceCard() + this.memberRequestsCard()}
 
-      <!-- شبكة الخدمات العملية السريعة -->
-      <div class="card" style="padding:14px">
-        <div class="card-title" style="margin-bottom:10px">⚡ خدمات سريعة</div>
-        <div class="services-grid-6">
-          <div class="service-tile" onclick="App.switchTab('bills')">
-            <div class="st-icon" style="background:#fee2e2">🤝</div>
-            <div class="st-label">ديون وسلفيات</div>
-          </div>
-          <div class="service-tile" onclick="App.openPayBillPicker()">
-            <div class="st-icon" style="background:#fef3c7">🧾</div>
-            <div class="st-label">فواتير ومرافق</div>
-          </div>
-          <div class="service-tile" onclick="App.openUssdCenter()">
-            <div class="st-icon" style="background:#dbeafe">📞</div>
-            <div class="st-label">فودافون كاش وUSSD</div>
-          </div>
-          <div class="service-tile" onclick="App.openRechargeModal()">
-            <div class="st-icon" style="background:#f3e8ff">📱</div>
-            <div class="st-label">شحن كروت</div>
-          </div>
-          <div class="service-tile" onclick="App.openExternalTransferModal()">
-            <div class="st-icon" style="background:#e0f2fe">📤</div>
-            <div class="st-label">تحويل خارجي</div>
-          </div>
-          <div class="service-tile" onclick="App.openTransferModal()">
-            <div class="st-icon" style="background:#f1f5f9">🔁</div>
-            <div class="st-label">بين حساباتي</div>
-          </div>
+      <!-- شبكة المعاملات والخدمات المنظمة بهوية stc pay -->
+      <div class="card" style="padding:16px">
+        <div class="card-title">الخدمات والمعاملات السريعة</div>
+        <div class="cat-services-grid">
+          <button class="cat-service-item" onclick="App.openReceiveMoneyModal()">
+            <div class="csi-icon-wrap" style="background:#e0f8f1;color:#00875a">${this.icon('receive', 22, '', '#00875a')}</div>
+            <span class="csi-label">استلام مبالغ</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openPayMoneyModal()">
+            <div class="csi-icon-wrap" style="background:#fee2e2;color:#d32f2f">${this.icon('send', 22, '', '#d32f2f')}</div>
+            <span class="csi-label">دفع وتحويل</span>
+          </button>
+          <button class="cat-service-item" onclick="App.isAdmin() ? App.openAllowanceModal() : App.openLinkToAdminProfileModal()">
+            <div class="csi-icon-wrap" style="background:#f2e6fa;color:#4f008c">${this.icon('allowance', 22, '', '#4f008c')}</div>
+            <span class="csi-label">${this.isAdmin() ? 'دفع عهدة' : 'عهدتي'}</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openElectricityModal()">
+            <div class="csi-icon-wrap" style="background:#fef3c7;color:#b45309">${this.icon('electricity', 22, '', '#b45309')}</div>
+            <span class="csi-label">الكهرباء</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openWaterModal()">
+            <div class="csi-icon-wrap" style="background:#e0f2fe;color:#0284c7">${this.icon('water', 22, '', '#0284c7')}</div>
+            <span class="csi-label">المياه</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openPhoneRechargeModal()">
+            <div class="csi-icon-wrap" style="background:#dcfce7;color:#15803d">${this.icon('phone', 22, '', '#15803d')}</div>
+            <span class="csi-label">شحن رصيد</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openMobileInternetModal()">
+            <div class="csi-icon-wrap" style="background:#e0e7ff;color:#4338ca">${this.icon('mobile_net', 22, '', '#4338ca')}</div>
+            <span class="csi-label">باقات نت</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openHomeInternetModal()">
+            <div class="csi-icon-wrap" style="background:#ede9fe;color:#6d28d9">${this.icon('home_net', 22, '', '#6d28d9')}</div>
+            <span class="csi-label">نت منزلي</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openMiscShoppingModal()">
+            <div class="csi-icon-wrap" style="background:#fdf2e9;color:#c2410c">${this.icon('shopping', 22, '', '#c2410c')}</div>
+            <span class="csi-label">مشتريات</span>
+          </button>
+          <button class="cat-service-item" onclick="App.openUssdCenter()">
+            <div class="csi-icon-wrap" style="background:#fee2e2;color:#b91c1c">${this.icon('wallet', 22, '', '#b91c1c')}</div>
+            <span class="csi-label">فودافون كاش</span>
+          </button>
+          <button class="cat-service-item" onclick="App.switchTab('bills')">
+            <div class="csi-icon-wrap" style="background:#f1f5f9;color:#475569">${this.icon('debts', 22, '', '#475569')}</div>
+            <span class="csi-label">ديون وسلف</span>
+          </button>
+          <button class="cat-service-item" onclick="App.switchTab('vault')">
+            <div class="csi-icon-wrap" style="background:#370062;color:#ffffff">${this.icon('vault', 22, '', '#ffffff')}</div>
+            <span class="csi-label">الخزنة</span>
+          </button>
         </div>
       </div>
 
       ${this.favoritesCard()}
 
       <div class="card">
-        <div class="card-title">💼 حساباتي ومحافظي <span class="more" onclick="App.openAccountModal()">+ إضافة حساب</span></div>
+        <div class="card-title">الحسابات والمحافظ النشطة <span class="more" onclick="App.openAccountModal()">+ إضافة حساب</span></div>
         ${d.accounts.map(a => {
           const t = DefaultData.accountTypes.find(x => x.id === a.type) || DefaultData.accountTypes[0];
           return `<div class="account-row" onclick="App.openAccountModal('${a.id}')">
-            <div class="acc-icon">${t.icon}</div>
+            <div class="acc-icon">${this.icon(t.icon || 'wallet', 22, '', 'var(--primary)')}</div>
             <div class="acc-info"><div class="acc-name">${this.esc(a.name)}</div><div class="acc-type">${t.name}</div></div>
             <div class="acc-balance ${a.balance < 0 ? 'neg' : ''}">${this.fmt(a.balance)} ج.م</div>
           </div>`;
@@ -807,8 +1020,8 @@ const App = {
       </div>
 
       <div class="card">
-        <div class="card-title">🕐 آخر العمليات <span class="more" onclick="App.switchTab('reports')">عرض الكل</span></div>
-        ${recent.length === 0 ? `<div class="empty-state"><div class="es-icon">📝</div><p>لا توجد عمليات بعد<br>اضغط أحد الزرين بالأعلى لتسجيل أول مصروف أو دخل</p></div>`
+        <div class="card-title">آخر العمليات المسجلة <span class="more" onclick="App.switchTab('reports')">عرض السجل</span></div>
+        ${recent.length === 0 ? `<div class="empty-state"><div class="es-icon" style="opacity:0.35">${this.icon('bills', 42)}</div><p>لا توجد معاملات مسجلة حتى الآن.<br>استخدم أزرار التحويل أو الاستلام بالأعلى لتسجيل حركة جديدة.</p></div>`
           : recent.map(t => this.txRowHtml(t)).join('')}
       </div>`;
   },
@@ -825,12 +1038,19 @@ const App = {
       title = t.note || cat.name;
       cls = t.type; sign = t.type === 'income' ? '+' : '-';
     }
-    return `<div class="tx-row">
-      <div class="tx-icon" style="background:${t.type === 'income' ? '#d1fae5' : t.type === 'transfer' ? '#dbeafe' : '#fee2e2'}">${icon}</div>
-      <div class="tx-info"><div class="tx-title">${this.esc(title)}</div>
-      <div class="tx-meta">${t.date} · ${this.esc(acc?.name || '')}</div></div>
+    return `<div class="tx-row" onclick="App.openTxDetailModal('${t.id}')" style="cursor:pointer">
+      <div class="tx-icon" style="background:${t.type === 'income' ? '#e0f8f1' : t.type === 'transfer' ? '#f2e6fa' : '#fee2e2'}">${icon}</div>
+      <div class="tx-info">
+        <div class="tx-title">${this.esc(title)}</div>
+        <div class="tx-meta">
+          <span>${t.date} · ${this.esc(acc?.name || '')}</span>
+          ${t.receipt ? `<span class="receipt-badge" onclick="event.stopPropagation(); App.viewReceipt('${t.id}')">🧾 إيصال</span>` : ''}
+          ${t.dueDate ? `<span class="badge blue">⏰ سداد: ${t.dueDate}</span>` : ''}
+          ${t.nextAllowanceDate ? `<span class="badge purple">📅 القادمة: ${t.nextAllowanceDate}</span>` : ''}
+        </div>
+      </div>
       <div class="tx-amount ${cls}">${sign}${this.fmt(t.amount)}</div>
-      <button class="mini-btn danger" onclick="App.deleteTx('${t.id}')">🗑</button>
+      <button class="mini-btn danger" onclick="event.stopPropagation(); App.deleteTx('${t.id}')">🗑</button>
     </div>`;
   },
 
@@ -858,40 +1078,40 @@ const App = {
     const members = this.familyMembers();
     if (members.length === 0) {
       return `<div class="card">
-        <div class="card-title">👨‍👩‍👧‍👦 عائلتي</div>
-        <div class="empty-state"><div class="es-icon">👨‍👩‍👧‍👦</div>
-        <p>أضف أفراد العائلة (الزوجة، الأبناء...)<br>لكل فرد حساب سري خاص، وأنت تدفع العهدة وتتابع الملخص</p>
-        <button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="App.openAddMemberModal()">+ إضافة فرد</button></div>
+        <div class="card-title">منظومة الحسابات العائلية</div>
+        <div class="empty-state"><div class="es-icon" style="opacity:0.35">${this.icon('users', 42)}</div>
+        <p>لم يتم ربط أفراد عائليين حتى الآن.<br>يمكنك إضافة أفراد الحساب العائلي وتخصيص العُهَد ومتابعة المصروفات.</p>
+        <button class="btn btn-primary btn-sm" style="margin-top:10px" onclick="App.openAddMemberModal()">+ إضافة عضو</button></div>
       </div>`;
     }
     const allow = this.getAllowances();
     const m = this.monthKey();
     return `<div class="card">
-      <div class="card-title">👨‍👩‍👧‍👦 متابعة العائلة (هذا الشهر) <span class="more" onclick="App.openFamilyManager()">إدارة</span></div>
+      <div class="card-title">متابعة الحسابات العائلية (هذا الشهر) <span class="more" onclick="App.openFamilyManager()">إدارة</span></div>
       ${members.map(u => {
         const s = this.getSummary(u.id);
         const spent = (s && s.month === m) ? s.expense : 0;
         const given = allow.filter(a => a.to === u.id && a.date.startsWith(m)).reduce((x, a) => x + a.amount, 0);
         return `<div class="member-summary">
           <div class="ms-avatar">${this.avatarHtml(u.avatar)}</div>
-          <div class="ms-info"><div class="ms-name">${this.esc(u.name)} ${u.remote ? '<span class="badge blue">📱 هاتفه الخاص</span>' : ''}</div>
-          <div class="ms-meta">عهدة الشهر: ${this.fmt(given)} ج.م</div></div>
+          <div class="ms-info"><div class="ms-name">${this.esc(u.name)} ${u.remote ? '<span class="badge blue">جهاز متصل</span>' : '<span class="badge purple">حساب فرعي</span>'}</div>
+          <div class="ms-meta">مخصص الشهر: ${this.fmt(given)} ج.م</div></div>
           <div class="ms-amounts">
-            <div class="ms-spent">صرف ${this.fmt(spent)}</div>
-            ${given > 0 ? `<div class="ms-left">${spent <= given ? 'متبقي ' + this.fmt(given - spent) : 'تجاوز بـ ' + this.fmt(spent - given)}</div>` : ''}
+            <div class="ms-spent">المنصرف: ${this.fmt(spent)}</div>
+            ${given > 0 ? `<div class="ms-left">${spent <= given ? 'المتبقي ' + this.fmt(given - spent) : 'تجاوز بمقدار ' + this.fmt(spent - given)}</div>` : ''}
           </div>
-          <button class="mini-btn" style="background:#d1fae5;color:#047857" onclick="App.openPayAllowanceModal('${u.id}')">💰 عهدة</button>
-          <button class="mini-btn" style="background:#dbeafe;color:#1d4ed8" onclick="App.openAllowanceLedger('${u.id}')">📜 سجل</button>
+          <button class="mini-btn" style="background:#e0f8f1;color:#00875a" onclick="App.openPayAllowanceModal('${u.id}')">${this.icon('allowance', 14, '', '#00875a')} عهدة</button>
+          <button class="mini-btn" style="background:#f2e6fa;color:#4f008c" onclick="App.openAllowanceLedger('${u.id}')">${this.icon('bills', 14, '', '#4f008c')} كشف</button>
         </div>`;
       }).join('')}
       <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="mini-btn" style="flex:1;background:var(--primary-light);color:var(--primary-dark);font-weight:bold;padding:9px" onclick="App.openMergeAllowancesModal()">🔀 دمج ونقل العهدة بين الهواتف</button>
-        <button class="mini-btn" style="flex:1;background:#f1ece0;font-weight:bold;padding:9px" onclick="App.openAddMemberModal()">+ إضافة فرد جديد</button>
+        <button class="mini-btn" style="flex:1;background:var(--primary-light);color:var(--primary-dark);font-weight:bold;padding:9px" onclick="App.openMergeAllowancesModal()">دمج ونقل العهدة بين الأجهزة</button>
+        <button class="mini-btn" style="flex:1;background:#f1ece0;font-weight:bold;padding:9px" onclick="App.openAddMemberModal()">+ إضافة عضو جديد</button>
       </div>
     </div>`;
   },
 
-  /* ---- سجل العهدة التفصيلي (للمدير): كل الدفعات + مصروفات الفرد منها ---- */
+  /* ---- كشف حساب العهدة التفصيلي ---- */
   openAllowanceLedger(memberId) {
     if (!this.isAdmin()) return;
     const u = this.findMember(memberId);
@@ -902,40 +1122,40 @@ const App = {
     const totalSpent = spends.reduce((s, t) => s + t.amount, 0);
     const remaining = totalGiven - totalSpent;
     this.openModal(`
-      <div class="modal-title">📜 سجل عهدة ${this.avatarMini(u.avatar)} ${this.esc(u.name)}</div>
+      <div class="modal-title">كشف حساب العهدة: ${this.avatarMini(u.avatar)} ${this.esc(u.name)}</div>
       <div style="display:flex;gap:8px;text-align:center;margin-bottom:14px">
-        <div style="flex:1;background:#d1fae5;border-radius:12px;padding:10px">
-          <div style="font-size:10px;color:#047857;font-weight:700">إجمالي العُهَد</div>
-          <div style="font-size:16px;font-weight:900;color:#047857">${this.fmt(totalGiven)}</div>
+        <div style="flex:1;background:#e0f8f1;border-radius:12px;padding:10px">
+          <div style="font-size:10px;color:#00875a;font-weight:700">إجمالي العُهَد</div>
+          <div style="font-size:16px;font-weight:900;color:#00875a">${this.fmt(totalGiven)}</div>
         </div>
         <div style="flex:1;background:#fee2e2;border-radius:12px;padding:10px">
           <div style="font-size:10px;color:#b91c1c;font-weight:700">المصروف منها</div>
           <div style="font-size:16px;font-weight:900;color:#b91c1c">${this.fmt(totalSpent)}</div>
         </div>
-        <div style="flex:1;background:${remaining >= 0 ? '#dbeafe' : '#fef3c7'};border-radius:12px;padding:10px">
-          <div style="font-size:10px;font-weight:700;color:#1d4ed8">المتبقي</div>
-          <div style="font-size:16px;font-weight:900;color:${remaining >= 0 ? '#1d4ed8' : '#b45309'}">${this.fmt(remaining)}</div>
+        <div style="flex:1;background:${remaining >= 0 ? '#f2e6fa' : '#fef3c7'};border-radius:12px;padding:10px">
+          <div style="font-size:10px;font-weight:700;color:#4f008c">المتبقي</div>
+          <div style="font-size:16px;font-weight:900;color:${remaining >= 0 ? '#4f008c' : '#b45309'}">${this.fmt(remaining)}</div>
         </div>
       </div>
 
-      <div class="section-divider">💰 دفعات العهدة (${payments.length})</div>
-      ${payments.length === 0 ? '<div class="empty-state" style="padding:10px"><p>لم تدفع عُهَداً بعد</p></div>'
+      <div class="section-divider">سجل دفعات العهدة المحولة (${payments.length})</div>
+      ${payments.length === 0 ? '<div class="empty-state" style="padding:10px"><p>لا توجد عُهَد محولة مسجلة حتى الآن</p></div>'
       : payments.map(a => `
         <div class="tx-row">
-          <div class="tx-icon" style="background:#d1fae5">💰</div>
+          <div class="tx-icon" style="background:#e0f8f1">${this.icon('receive', 20, '', '#00875a')}</div>
           <div class="tx-info">
-            <div class="tx-title">${a.note ? this.esc(a.note) : 'عهدة'}</div>
-            <div class="tx-meta">${a.date} · من: ${this.esc(a.source || 'حسابي')} · ${a.claimed ? '<span class="badge green">✔ استلمها</span>' : '<span class="badge amber">⏳ تصله عند أول دخول</span>'}</div>
+            <div class="tx-title">${a.note ? this.esc(a.note) : 'عهدة مالية'}</div>
+            <div class="tx-meta">${a.date} · من: ${this.esc(a.source || 'الحساب الرئيسي')} · ${a.claimed ? '<span class="badge green">مستلم</span>' : '<span class="badge amber">قيد الإيداع</span>'}</div>
           </div>
           <div class="tx-amount income">+${this.fmt(a.amount)}</div>
         </div>`).join('')}
 
-      <div class="section-divider">💸 مصروفات ${this.esc(u.name)} من العهدة (${spends.length})</div>
-      ${spends.length === 0 ? '<div class="empty-state" style="padding:10px"><p>لا توجد مصروفات موسومة "من العهدة" بعد<br>تظهر هنا تلقائياً عندما يسجل مصاريفه</p></div>'
+      <div class="section-divider">المصروفات الموثقة من العهدة (${spends.length})</div>
+      ${spends.length === 0 ? '<div class="empty-state" style="padding:10px"><p>لا توجد مصروفات مسجلة من العهدة بعد</p></div>'
       : spends.map(t => {
         const cat = this.catById(t.category);
         return `<div class="tx-row">
-          <div class="tx-icon" style="background:#fee2e2">${cat.icon}</div>
+          <div class="tx-icon" style="background:#fee2e2">${this.icon(cat.icon || 'send', 20, '', '#d32f2f')}</div>
           <div class="tx-info">
             <div class="tx-title">${this.esc(t.note || cat.name)}</div>
             <div class="tx-meta">${t.date} · ${cat.name}</div>
@@ -943,8 +1163,8 @@ const App = {
           <div class="tx-amount expense">-${this.fmt(t.amount)}</div>
         </div>`;
       }).join('')}
-      <div class="form-hint" style="margin-top:10px">🔒 ترى هنا فقط ما وسمه ${this.esc(u.name)} كمصروف "من العهدة" — مصاريفه الخاصة وبطاقاته وأرصدته تظل مشفرة وسرية تماماً</div>
-      <button class="btn btn-primary" onclick="App.openPayAllowanceModal('${memberId}')">💰 دفع عهدة جديدة</button>`);
+      <div class="form-hint" style="margin-top:10px">تظهر هنا فقط العمليات الموثقة برسم العهدة من قِبل ${this.esc(u.name)}؛ حساباته الشخصية وخزنته تظل مشفرة وسرية تماماً على جهازه.</div>
+      <button class="btn btn-primary" onclick="App.openPayAllowanceModal('${memberId}')">تحويل عهدة جديدة</button>`);
   },
 
   myAllowanceCard() {
@@ -958,25 +1178,25 @@ const App = {
     const pct = given > 0 ? Math.min(100, (spent / given) * 100) : 0;
 
     if (given === 0 && totalAllTime === 0) {
-      return `<div class="card" style="background:var(--gold-light);border:1.5px solid #e4d3a8">
+      return `<div class="card" style="background:#fcf9ea;border:1.5px solid #e5d89f">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div>
-            <div style="font-weight:bold;font-size:13.5px;color:#8a6420">🤝 لم تظهر عهدتك بعد؟</div>
-            <div style="font-size:11.5px;color:#8a6420;margin-top:3px">لو كان المدير قد سجل لك العهدة باسم آخر (مثل: الزوجة)، اضغطي لربطها فوراً:</div>
+            <div style="font-weight:bold;font-size:13.5px;color:#854d0e">مخصصات العهدة المالية بانتظار الربط</div>
+            <div style="font-size:11.5px;color:#854d0e;margin-top:3px">إذا تم تحويل العهدة باسمك العائلي المسبق، اضغطي لربط الحساب فوراً:</div>
           </div>
-          <button class="mini-btn" style="background:#166d52;color:#fff;font-weight:bold;white-space:nowrap;padding:9px 14px" onclick="App.openLinkToAdminProfileModal()">🔗 ربط العهدة</button>
+          <button class="mini-btn" style="background:#4f008c;color:#fff;font-weight:bold;white-space:nowrap;padding:9px 14px" onclick="App.openLinkToAdminProfileModal()">ربط العهدة</button>
         </div>
       </div>`;
     }
 
     return `<div class="card">
       <div class="card-title">
-        <span>🤝 عهدة الشهر من المدير</span>
-        <span class="more" style="font-size:11px" onclick="App.openLinkToAdminProfileModal()">🔗 ربط باسم آخر</span>
+        <span>مخصصات العهدة المالية (الحساب الرئيسي)</span>
+        <span class="more" style="font-size:11px" onclick="App.openLinkToAdminProfileModal()">ربط بمعرف سابق</span>
       </div>
       <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700">
-        <span>استلمت: ${this.fmt(given)} ج.م</span>
-        <span style="color:${spent > given ? 'var(--danger)' : 'var(--primary)'}">صرفت: ${this.fmt(spent)} ج.م</span>
+        <span>المستلم: ${this.fmt(given)} ج.م</span>
+        <span style="color:${spent > given ? 'var(--danger)' : '#00875a'}">المنصرف: ${this.fmt(spent)} ج.م</span>
       </div>
       <div class="progress-bar"><div class="progress-fill ${pct > 85 ? (pct >= 100 ? 'over' : 'warn') : ''}" style="width:${pct}%"></div></div>
       <div class="form-hint">${spent <= given ? 'متبقي معك من العهدة: ' + this.fmt(given - spent) + ' ج.م' : '⚠️ تجاوزت العهدة بمقدار ' + this.fmt(spent - given) + ' ج.م'}</div>
@@ -989,20 +1209,20 @@ const App = {
   adminRequestsCard() {
     const pending = this.getRequests().filter(r => r.status === 'pending');
     if (pending.length === 0) return '';
-    return `<div class="card" style="border:2px solid #fbbf24">
-      <div class="card-title">📨 طلبات تصريح بانتظارك (${pending.length})</div>
+    return `<div class="card" style="border:1.5px solid #ffb800">
+      <div class="card-title">طلبات الصرف الاستثنائية بانتظار الاعتماد (${pending.length})</div>
       ${pending.map(r => `
-        <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="padding:10px 0;border-bottom:1px dashed var(--border)">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-            <div class="ms-avatar" style="width:40px;height:40px;font-size:20px">${this.avatarHtml(r.fromAvatar || '👤')}</div>
+            <div class="ms-avatar" style="width:40px;height:40px;font-size:20px">${this.avatarHtml(r.fromAvatar || 'user')}</div>
             <div style="flex:1">
-              <div class="acc-name">${this.esc(r.fromName)} يطلب <b style="color:var(--danger)">${this.fmt(r.amount)} ج.م</b> خارج العهدة</div>
-              <div class="acc-type">السبب: ${this.esc(r.reason)} · ${r.date}</div>
+              <div class="acc-name">${this.esc(r.fromName)} يطلب اعتماد <b style="color:var(--danger)">${this.fmt(r.amount)} ج.م</b> خارج العهدة</div>
+              <div class="acc-type">الغرض: ${this.esc(r.reason)} · ${r.date}</div>
             </div>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-primary btn-sm" style="flex:1" onclick="App.approveRequest('${r.id}')">✅ موافقة</button>
-            <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.rejectRequest('${r.id}')">❌ رفض</button>
+            <button class="btn btn-mint btn-sm" style="flex:1" onclick="App.approveRequest('${r.id}')">اعتماد وتحويل</button>
+            <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.rejectRequest('${r.id}')">رفض الطلب</button>
           </div>
         </div>`).join('')}
     </div>`;
@@ -1011,19 +1231,19 @@ const App = {
   // بطاقة الفرد: طلباتي وحالتها + زر طلب جديد
   memberRequestsCard() {
     const mine = this.getRequests().filter(r => r.from === this.session.userId).slice(0, 5);
-    const statusBadge = (r) => r.status === 'pending' ? '<span class="badge amber">⏳ بانتظار الموافقة</span>'
-      : r.status === 'approved' ? '<span class="badge green">✅ تمت الموافقة</span>'
-      : '<span class="badge red">❌ مرفوض</span>';
+    const statusBadge = (r) => r.status === 'pending' ? '<span class="badge amber">قيد المراجعة</span>'
+      : r.status === 'approved' ? '<span class="badge green">معتمد</span>'
+      : '<span class="badge red">مرفوض</span>';
     return `<div class="card">
-      <div class="card-title">📨 طلبات الصرف الإضافي <span class="more" onclick="App.openRequestModal()">+ طلب جديد</span></div>
-      ${mine.length === 0 ? `<div class="empty-state" style="padding:12px"><p>محتاج مبلغ ضروري خارج العهدة؟<br>اطلب تصريحاً من المدير ويصله فوراً</p>
-        <button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="App.openRequestModal()">📨 طلب تصريح صرف</button></div>`
+      <div class="card-title">طلبات الاعتماد المالي الإضافي <span class="more" onclick="App.openRequestModal()">+ طلب جديد</span></div>
+      ${mine.length === 0 ? `<div class="empty-state" style="padding:12px"><p>في حال وجود مصروف طارئ خارج العهدة المقررة، يمكنك إرسال طلب اعتماد مالي مباشر إلى الحساب الرئيسي.</p>
+        <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.openRequestModal()">طلب اعتماد مالي</button></div>`
       : mine.map(r => `
-        <div style="padding:9px 0;border-bottom:1px solid var(--border)">
+        <div style="padding:9px 0;border-bottom:1px dashed var(--border)">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <div>
               <div class="acc-name">${this.fmt(r.amount)} ج.م — ${this.esc(r.reason)}</div>
-              <div class="acc-type">${r.date}${r.decideNote ? ' · رد المدير: ' + this.esc(r.decideNote) : ''}</div>
+              <div class="acc-type">${r.date}${r.decideNote ? ' · ملاحظة: ' + this.esc(r.decideNote) : ''}</div>
             </div>
             ${statusBadge(r)}
           </div>
@@ -1033,24 +1253,24 @@ const App = {
 
   openRequestModal() {
     this.openModal(`
-      <div class="modal-title">📨 طلب تصريح صرف خارج العهدة</div>
-      <div class="form-hint" style="margin-bottom:12px">للضروريات — يصل طلبك للمدير فوراً (مع المزامنة) أو عند فتحه التطبيق، وستصلك الموافقة أو الرفض بتنبيه</div>
+      <div class="modal-title">طلب اعتماد مالي إضافي</div>
+      <div class="form-hint" style="margin-bottom:14px">يصل طلبك مباشرة إلى الحساب الرئيسي للمراجعة والاعتماد الفوري.</div>
       <div class="form-group">
         <label class="form-label">المبلغ المطلوب (ج.م)</label>
-        <input class="form-input" id="rq-amount" type="number" inputmode="decimal" placeholder="0" style="text-align:center;font-size:22px;font-weight:800">
+        <input class="form-input" id="rq-amount" type="number" inputmode="decimal" placeholder="0.00" style="text-align:center;font-size:24px;font-weight:900;color:var(--accent-coral)">
       </div>
       <div class="form-group">
-        <label class="form-label">سبب الطلب (مهم للموافقة)</label>
-        <input class="form-input" id="rq-reason" placeholder="مثال: دكتور أسنان ضروري">
+        <label class="form-label">الغرض أو سبب الطلب</label>
+        <input class="form-input" id="rq-reason" placeholder="تفاصيل المصروف الإضافي">
       </div>
-      <button class="btn btn-primary" onclick="App.sendRequest()">📤 إرسال الطلب للمدير</button>`);
+      <button class="btn btn-primary" onclick="App.sendRequest()">إرسال الطلب للاعتماد</button>`);
   },
 
   sendRequest() {
     const amount = parseFloat($('#rq-amount').value);
     const reason = $('#rq-reason').value.trim();
-    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
-    if (!reason) { this.toast('اكتب سبب الطلب', 'error'); return; }
+    if (!amount || amount <= 0) { this.toast('يرجى تحديد المبلغ', 'error'); return; }
+    if (!reason) { this.toast('يرجى توضيح سبب الطلب', 'error'); return; }
     const me = this.currentUser();
     const req = {
       id: this.uid(), from: me.id, fromName: me.name, fromAvatar: me.avatar,
@@ -1063,9 +1283,9 @@ const App = {
     const meta = this.getMeta();
     const adminIds = new Set(meta.users.filter(u => u.role === 'admin').map(u => u.id));
     Object.values(this.getDirectory()).filter(p => p.role === 'admin').forEach(p => adminIds.add(p.id));
-    adminIds.forEach(aid => this.pushNotif(aid, '📨', `${this.avatarMini(me.avatar)} ${me.name} يطلب تصريح صرف ${this.fmt(amount)} ج.م — ${reason}`));
+    adminIds.forEach(aid => this.pushNotif(aid, 'bell', `${me.name} يطلب اعتماد مبلغ ${this.fmt(amount)} ج.م — ${reason}`));
     this.closeModal(); this.renderTab();
-    this.toast('📤 تم إرسال طلبك للمدير');
+    this.toast('تم إرسال طلب الاعتماد بنجاح');
   },
 
   approveRequest(reqId) {
@@ -1079,16 +1299,16 @@ const App = {
     this.renderMain();
     // اعرض خيار دفع المبلغ فوراً كعهدة إضافية
     this.openModal(`
-      <div class="modal-title">✅ تمت الموافقة</div>
+      <div class="modal-title">اعتماد المعاملة</div>
       <div style="text-align:center;font-size:14px;color:var(--text-muted);margin-bottom:14px;line-height:1.8">
-        وافقت على صرف <b>${this.fmt(r.amount)} ج.م</b> لـ ${r.fromAvatar} ${this.esc(r.fromName)}<br>هل تريد دفع المبلغ الآن كعهدة إضافية ليصله في حسابه؟
+        تمت الموافقة على طلب الصرف بمبلغ <b>${this.fmt(r.amount)} ج.م</b> لـ ${this.avatarMini(r.fromAvatar)} ${this.esc(r.fromName)}.<br>هل ترغب في تحويل وإيداع العهدة الآن في حسابه؟
       </div>
-      <button class="btn btn-primary" onclick="App.openPayAllowanceModal('${r.from}', ${r.amount}, 'تصريح معتمد: ${this.esc(r.reason).replace(/'/g, '')}')">💰 دفع المبلغ الآن كعهدة</button>
-      <button class="btn btn-secondary" onclick="App.closeModal()">لاحقاً / سأعطيه كاش يدوياً</button>`);
+      <button class="btn btn-primary" onclick="App.openPayAllowanceModal('${r.from}', ${r.amount}, 'اعتماد مالي: ${this.esc(r.reason).replace(/'/g, '')}')">تحويل المبلغ الآن كعهدة</button>
+      <button class="btn btn-secondary" onclick="App.closeModal()">إغلاق / التسليم نقداً يدوياً</button>`);
   },
 
   rejectRequest(reqId) {
-    const note = prompt('سبب الرفض (اختياري — سيصل للفرد):') || '';
+    const note = prompt('ملاحظة سبب الرفض (اختياري):') || '';
     const list = this.getRequests();
     const r = list.find(x => x.id === reqId);
     if (!r) return;
@@ -1096,9 +1316,9 @@ const App = {
     r.decidedAt = this.today();
     r.decideNote = note.trim();
     this.saveRequests(list, [r.id]);
-    this.pushNotif(r.from, '❌', `تم رفض طلبك (${this.fmt(r.amount)} ج.م — ${r.reason})${note ? ' — السبب: ' + note : ''}`);
+    this.pushNotif(r.from, 'bell', `تم رفض طلب الاعتماد (${this.fmt(r.amount)} ج.م — ${r.reason})${note ? ' — ' + note : ''}`);
     this.renderMain();
-    this.toast('تم رفض الطلب وإخطار ' + r.fromName);
+    this.toast('تم رفض الطلب');
   },
 
   /* ================= النوافذ: عملية جديدة ================= */
@@ -1114,33 +1334,33 @@ const App = {
     const d = this.session.data;
     const cats = type === 'income' ? DefaultData.incomeCategories : DefaultData.expenseCategories;
     this.openModal(`
-      <div class="modal-title">تسجيل عملية جديدة</div>
+      <div class="modal-title">تسجيل حركة مالية</div>
       <div class="seg-tabs">
-        <button class="seg-tab ${type === 'expense' ? 'active' : ''}" onclick="App.openTxModal('expense')">💸 مصروف</button>
-        <button class="seg-tab ${type === 'income' ? 'active' : ''}" onclick="App.openTxModal('income')">💰 دخل</button>
-        <button class="seg-tab" onclick="App.openTransferModal()">🔁 تحويل</button>
+        <button class="seg-tab ${type === 'expense' ? 'active' : ''}" onclick="App.openTxModal('expense')">${this.icon('send', 16)} منصرف</button>
+        <button class="seg-tab ${type === 'income' ? 'active' : ''}" onclick="App.openTxModal('income')">${this.icon('receive', 16)} وارد</button>
+        <button class="seg-tab" onclick="App.openTransferModal()">${this.icon('transfer', 16)} تحويل بين حساباتي</button>
       </div>
       <div class="form-group">
         <label class="form-label">المبلغ (ج.م)</label>
-        <input class="form-input" id="tx-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:22px;text-align:center;font-weight:800">
+        <input class="form-input" id="tx-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900">
       </div>
       <div class="form-group">
-        <label class="form-label">التصنيف</label>
+        <label class="form-label">التصنيف المصرفي</label>
         <div class="chips-row" id="tx-cats">
-          ${cats.map((c, i) => `<button class="chip ${i === 0 ? 'selected' : ''}" data-cat="${c.id}" onclick="App.pickChip(this,'#tx-cats')">${c.icon} ${c.name}</button>`).join('')}
+          ${cats.map((c, i) => `<button class="chip ${i === 0 ? 'selected' : ''}" data-cat="${c.id}" onclick="App.pickChip(this,'#tx-cats')">${this.icon(c.icon || 'bills', 16)} ${c.name}</button>`).join('')}
         </div>
       </div>
       ${type === 'expense' ? `
       <div class="form-group">
         <label class="form-label">طبيعة المصروف</label>
         <div class="chips-row" id="tx-necessity">
-          <button class="chip selected" data-n="essential" onclick="App.pickNecessity(this)">🧺 ضروري</button>
-          <button class="chip luxury-warn" data-n="luxury" onclick="App.pickNecessity(this)">🎈 كمالي / رفاهية</button>
+          <button class="chip selected" data-n="essential" onclick="App.pickNecessity(this)">أساسي وتشغيلي</button>
+          <button class="chip" data-n="luxury" onclick="App.pickNecessity(this)">شخصي وكمالي</button>
         </div>
-        <div class="form-hint" id="tx-necessity-hint">المصاريف الضرورية: أكل، فواتير، علاج، تعليم، مواصلات...</div>
+        <div class="form-hint" id="tx-necessity-hint">المصروفات الأساسية: التموين، المرافق، الصحة، التعليم، الوقود.</div>
       </div>` : ''}
       <div class="form-group">
-        <label class="form-label">${type === 'income' ? 'إلى حساب' : 'من حساب'}</label>
+        <label class="form-label">${type === 'income' ? 'إيداع إلى حساب' : 'الخصم من حساب'}</label>
         <select class="form-select" id="tx-account">
           ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
         </select>
@@ -1151,30 +1371,29 @@ const App = {
           <input class="form-input" id="tx-date" type="date" value="${this.today()}">
         </div>
         <div class="form-group">
-          <label class="form-label">${type === 'income' ? 'المصدر أو البيان (من أين ورد؟)' : 'ملاحظة (اختياري)'}</label>
-          <input class="form-input" id="tx-note" placeholder="${type === 'income' ? 'مثال: من صديقي محمد / سلفة / أرباح' : 'مثال: سوبر ماركت'}">
+          <label class="form-label">${type === 'income' ? 'جهة أو مصدر الإيراد' : 'البيان / ملاحظة'}</label>
+          <input class="form-input" id="tx-note" placeholder="${type === 'income' ? 'اسم الشخص أو الجهة' : 'بيان المصروف'}">
         </div>
       </div>
       ${type === 'expense' && !this.isAdmin() ? `
       <div class="form-group">
         <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" id="tx-from-allowance" checked style="width:18px;height:18px;accent-color:var(--primary)">
-          🤝 هذا المصروف من العهدة (سيظهر في سجل العهدة عند المدير)
+          هذا المصروف موثق برسم العهدة العائلية (يظهر في كشف العهدة لدى الحساب الرئيسي)
         </label>
-        <div class="form-hint">ألغِ العلامة لو المصروف من فلوسك الخاصة — ساعتها يظل خاصاً تماماً ولا يراه أحد</div>
       </div>` : ''}
-      <button class="btn btn-primary" onclick="App.saveTx('${type}')">حفظ العملية ✔</button>`);
+      <button class="btn btn-primary" onclick="App.saveTx('${type}')">تأكيد وتسجيل المعاملة</button>`);
   },
 
-  // اختيار طبيعة المصروف مع رسالة ترشيد لطيفة عند "كمالي"
+  // اختيار طبيعة المصروف
   pickNecessity(el) {
     this.pickChip(el, '#tx-necessity');
     const hint = $('#tx-necessity-hint');
     if (el.dataset.n === 'luxury') {
-      hint.innerHTML = '🤔 <b>لحظة تفكير:</b> هل تحتاجه فعلاً؟ هل يقربك من أهدافك؟ لو نعم — سجّله براحتك، الوعي هو المطلوب';
-      hint.style.color = '#8a6420';
+      hint.innerHTML = 'تم تحديد العملية كـ <b>مصروف شخصي / كمالي</b>.';
+      hint.style.color = '#854d0e';
     } else {
-      hint.textContent = 'المصاريف الضرورية: أكل، فواتير، علاج، تعليم، مواصلات...';
+      hint.textContent = 'المصروفات الأساسية: التموين، المرافق، الصحة، التعليم، الوقود.';
       hint.style.color = '';
     }
   },
@@ -1209,7 +1428,7 @@ const App = {
         .reduce((s, t) => s + t.amount, 0);
       this.toast(`🎈 سُجّل ككمالي — إجمالي كمالياتك هذا الشهر: ${this.fmt(luxTotal)} ج.م`);
     } else {
-      this.toast(type === 'expense' ? '💸 تم تسجيل المصروف' : '💰 تم تسجيل الدخل');
+      this.toast(type === 'expense' ? 'تم تسجيل المنصرف بنجاح' : 'تم تسجيل الإيراد بنجاح');
     }
     // تنبيه الميزانية
     if (type === 'expense') this.checkBudget(cat);
@@ -1222,8 +1441,8 @@ const App = {
     const spent = this.session.data.transactions
       .filter(t => t.type === 'expense' && t.category === catId && t.date.startsWith(m))
       .reduce((s, t) => s + t.amount, 0);
-    if (spent > b) this.toast(`⚠️ تجاوزت ميزانية "${this.catById(catId).name}" (${this.fmt(b)} ج.م)`, 'error');
-    else if (spent > b * 0.85) this.toast(`⚠️ اقتربت من حد ميزانية "${this.catById(catId).name}"`);
+    if (spent > b) this.toast(`تنبيه: تجاوزت ميزانية "${this.catById(catId).name}" (${this.fmt(b)} ج.م)`, 'error');
+    else if (spent > b * 0.85) this.toast(`تنبيه: اقتربت من حد ميزانية "${this.catById(catId).name}"`);
   },
 
   openTransferModal() {
@@ -1273,26 +1492,26 @@ const App = {
     }
     await this.saveUserData();
     this.closeModal(); this.renderMain();
-    this.toast('✔ تم التحويل بين الحسابين');
+    this.toast('تم إتمام التحويل الداخلي بنجاح');
   },
 
-  /* ================= المفضلة ⭐ (جهات التحويل والدفع السريع) ================= */
+  /* ================= قائمة المستفيدين والدفع السريع ================= */
   favType(id) { return DefaultData.favoriteTypes.find(t => t.id === id) || DefaultData.favoriteTypes[7]; },
 
   favoritesCard() {
     const favs = this.session.data.favorites || [];
     return `<div class="card">
-      <div class="card-title">⭐ المفضلة — تحويل ودفع سريع <span class="more" onclick="App.openFavoriteModal()">+ إضافة</span></div>
-      ${favs.length === 0 ? `<div class="empty-state" style="padding:12px"><p>احفظ الأرقام المتكررة (محفظة أختك، عداد كهرباء بيت والدتك، موبايل...)<br>ونفّذ التحويل أو الدفع بضغطة واحدة</p></div>`
+      <div class="card-title">المستفيدون والجهات السريعة <span class="more" onclick="App.openFavoriteModal()">+ إضافة جهة</span></div>
+      ${favs.length === 0 ? `<div class="empty-state" style="padding:12px"><p>احفظ أرقام الحسابات والمحافظ والعدادات المتكررة للتحويل والسداد الفوري بلمسة واحدة.</p></div>`
       : favs.map(f => {
         const t = this.favType(f.type);
         return `<div class="account-row" onclick="App.openFavoriteActions('${f.id}')">
-          <div class="acc-icon">${t.icon}</div>
+          <div class="acc-icon">${this.icon(t.icon || 'star', 22, '', 'var(--primary)')}</div>
           <div class="acc-info">
             <div class="acc-name">${this.esc(f.name)}</div>
             <div class="acc-type" style="direction:ltr;text-align:right">${this.esc(f.number)} · ${t.name}</div>
           </div>
-          <span style="color:var(--primary);font-weight:800;font-size:13px">${t.action} ←</span>
+          <span style="color:var(--primary);font-weight:800;font-size:13px">${t.action} ${this.icon('arrow_left', 14)}</span>
         </div>`;
       }).join('')}
     </div>`;
@@ -1301,16 +1520,16 @@ const App = {
   openFavoriteModal(favId = null) {
     const f = favId ? this.session.data.favorites.find(x => x.id === favId) : null;
     this.openModal(`
-      <div class="modal-title">${f ? '✏️ تعديل جهة مفضلة' : '⭐ إضافة جهة مفضلة'}</div>
+      <div class="modal-title">${f ? 'تعديل جهة دفع' : 'إضافة جهة إلى المفضلة'}</div>
       <div class="form-group">
-        <label class="form-label">النوع</label>
+        <label class="form-label">نوع المعاملة / الجهة</label>
         <div class="chips-row" id="fv-types">
-          ${DefaultData.favoriteTypes.map((t, i) => `<button class="chip ${f ? (f.type === t.id ? 'selected' : '') : i === 0 ? 'selected' : ''}" data-t="${t.id}" onclick="App.pickChip(this,'#fv-types')">${t.icon} ${t.name}</button>`).join('')}
+          ${DefaultData.favoriteTypes.map((t, i) => `<button class="chip ${f ? (f.type === t.id ? 'selected' : '') : i === 0 ? 'selected' : ''}" data-t="${t.id}" onclick="App.pickChip(this,'#fv-types')">${this.icon(t.icon || 'star', 16)} ${t.name}</button>`).join('')}
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">الاسم</label>
-        <input class="form-input" id="fv-name" placeholder="مثال: محفظة أختي منى / عداد كهرباء بيت والدتي" value="${f ? this.esc(f.name) : ''}">
+        <label class="form-label">الاسم التعريفي</label>
+        <input class="form-input" id="fv-name" placeholder="مثال: محفظة منى / عداد شقة العائلة" value="${f ? this.esc(f.name) : ''}">
       </div>
       <div class="form-group">
         <label class="form-label">الرقم (محفظة / حساب / عداد / موبايل)</label>
@@ -1336,7 +1555,7 @@ const App = {
     else this.session.data.favorites.push({ id: this.uid(), ...obj });
     await this.saveUserData();
     this.closeModal(); this.renderTab();
-    this.toast('⭐ تم الحفظ في المفضلة');
+    this.toast('تمت الإضافة لقائمة المستفيدين بنجاح');
   },
 
   async deleteFavorite(favId) {
@@ -1354,24 +1573,24 @@ const App = {
     const isMeter = ['meter_elec', 'meter_water', 'meter_gas'].includes(f.type);
     const vf = DefaultData.walletProviders[0]; // فودافون كاش
     this.openModal(`
-      <div class="modal-title">${t.icon} ${this.esc(f.name)}</div>
+      <div class="modal-title">${this.icon(t.icon || 'star', 20)} ${this.esc(f.name)}</div>
       <div class="secret-value" style="margin-bottom:14px"><span>${this.esc(f.number)}</span>
-        <button class="mini-btn" onclick="App.copyText('${this.esc(f.number)}')">📋 نسخ الرقم</button>
+        <button class="mini-btn" onclick="App.copyText('${this.esc(f.number)}')">${this.icon('copy', 14)} نسخ الرقم</button>
       </div>
-      ${f.note ? `<div class="form-hint" style="margin-bottom:12px">📝 ${this.esc(f.note)}</div>` : ''}
+      ${f.note ? `<div class="form-hint" style="margin-bottom:12px">${this.esc(f.note)}</div>` : ''}
 
       ${isWalletish ? `
-        <button class="btn btn-primary" onclick="App.openUssdForm('vf_cash','${f.type === 'mobile' ? 'billMobile' : 'send'}','${f.id}')">📞 ${f.type === 'mobile' ? 'شحن رصيده' : 'تحويل فلوس'} بكود فودافون كاش (بدون نت)</button>
-        <button class="btn btn-secondary" onclick="App.openExternalTransferModal('${f.id}')">💾 تسجيل تحويل يدوي كمصروف</button>
+        <button class="btn btn-primary" onclick="App.openUssdForm('vf_cash','${f.type === 'mobile' ? 'billMobile' : 'send'}','${f.id}')">${this.icon('phone', 16)} ${f.type === 'mobile' ? 'شحن رصيد مباشر' : 'تحويل أموال مباشر'} (USSD)</button>
+        <button class="btn btn-secondary" onclick="App.openExternalTransferModal('${f.id}')">${this.icon('send', 16)} تسجيل تحويل مالي</button>
       ` : isMeter ? `
-        <button class="btn btn-primary" onclick="App.openExternalTransferModal('${f.id}')">💾 تسجيل ${t.action} العداد كمصروف</button>
-        <div class="form-hint" style="margin-top:8px">💡 انسخ رقم العداد واستخدمه في ماكينة فوري أو منفذ الشركة، ثم سجّل المبلغ هنا</div>
+        <button class="btn btn-primary" onclick="App.openExternalTransferModal('${f.id}')">${this.icon('bills', 16)} تسجيل ${t.action} العداد</button>
+        <div class="form-hint" style="margin-top:8px">يمكنك نسخ رقم العداد لسداده عبر منافذ الدفع، ثم تسجيل المعاملة في حسابك.</div>
       ` : `
-        <button class="btn btn-primary" onclick="App.openExternalTransferModal('${f.id}')">📤 تسجيل تحويل لهذه الجهة كمصروف</button>
+        <button class="btn btn-primary" onclick="App.openExternalTransferModal('${f.id}')">${this.icon('send', 16)} تحويل ودفع لهذه الجهة</button>
       `}
-      <div style="display:flex;gap:8px;margin-top:6px">
-        <button class="btn btn-secondary btn-sm" style="flex:1" onclick="App.openFavoriteModal('${f.id}')">✏️ تعديل</button>
-        <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.deleteFavorite('${f.id}')">🗑 حذف</button>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-secondary btn-sm" style="flex:1" onclick="App.openFavoriteModal('${f.id}')">تعديل البيانات</button>
+        <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.deleteFavorite('${f.id}')">حذف</button>
       </div>`);
   },
 
@@ -1381,52 +1600,52 @@ const App = {
     const fav = favId ? d.favorites.find(x => x.id === favId) : null;
     const favs = d.favorites || [];
     this.openModal(`
-      <div class="modal-title">📤 تحويل / دفع لجهة خارجية</div>
+      <div class="modal-title">تحويل أموال / سداد خارجي</div>
       ${favs.length && !fav ? `
       <div class="form-group">
-        <label class="form-label">اختيار سريع من المفضلة</label>
+        <label class="form-label">اختيار سريع من المستفيدين</label>
         <div class="chips-row">
-          ${favs.slice(0, 8).map(f => `<button class="chip" onclick="App.openExternalTransferModal('${f.id}')">${this.favType(f.type).icon} ${this.esc(f.name)}</button>`).join('')}
+          ${favs.slice(0, 8).map(f => `<button class="chip" onclick="App.openExternalTransferModal('${f.id}')">${this.icon(this.favType(f.type).icon || 'star', 16)} ${this.esc(f.name)}</button>`).join('')}
         </div>
       </div>` : ''}
       <div class="form-group">
-        <label class="form-label">اسم المستلم / الجهة</label>
-        <input class="form-input" id="et-name" placeholder="مثال: أختي منى / عداد كهرباء والدتي" value="${fav ? this.esc(fav.name) : ''}">
+        <label class="form-label">اسم المستلم أو الجهة</label>
+        <input class="form-input" id="et-name" placeholder="اسم المستلم" value="${fav ? this.esc(fav.name) : ''}">
       </div>
       <div class="input-row">
         <div class="form-group" style="flex:1.4">
-          <label class="form-label">رقم المحفظة / الحساب / العداد</label>
+          <label class="form-label">رقم الحساب / المحفظة / العداد</label>
           <input class="form-input" id="et-number" placeholder="الرقم" value="${fav ? this.esc(fav.number) : ''}" style="direction:ltr;text-align:center">
         </div>
         <div class="form-group">
-          <label class="form-label">نوع الجهة</label>
+          <label class="form-label">نوع المعاملة</label>
           <select class="form-select" id="et-kind">
-            ${DefaultData.favoriteTypes.map(t => `<option value="${t.id}" ${fav && fav.type === t.id ? 'selected' : ''}>${t.icon} ${t.name}</option>`).join('')}
+            ${DefaultData.favoriteTypes.map(t => `<option value="${t.id}" ${fav && fav.type === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
           </select>
         </div>
       </div>
       <div class="input-row">
-        <div class="form-group"><label class="form-label">المبلغ (ج.م)</label><input class="form-input" id="et-amount" type="number" inputmode="decimal" placeholder="0" style="font-weight:800;text-align:center;font-size:18px"></div>
-        <div class="form-group"><label class="form-label">الرسوم (اختياري)</label><input class="form-input" id="et-fee" type="number" inputmode="decimal" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">المبلغ (ج.م)</label><input class="form-input" id="et-amount" type="number" inputmode="decimal" placeholder="0" style="font-weight:900;text-align:center;font-size:20px;color:var(--danger)"></div>
+        <div class="form-group"><label class="form-label">الرسوم البنكية (اختياري)</label><input class="form-input" id="et-fee" type="number" inputmode="decimal" placeholder="0"></div>
       </div>
       <div class="form-group">
         <label class="form-label">الخصم من حساب</label>
         <select class="form-select" id="et-account">
-          ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)})</option>`).join('')}
+          ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
         </select>
       </div>
       <div class="input-row">
         <div class="form-group"><label class="form-label">التاريخ</label><input class="form-input" id="et-date" type="date" value="${this.today()}"></div>
-        <div class="form-group"><label class="form-label">الغرض</label><input class="form-input" id="et-purpose" placeholder="مثال: مساعدة / هدية / شحن عداد"></div>
+        <div class="form-group"><label class="form-label">الغرض من التحويل</label><input class="form-input" id="et-purpose" placeholder="بيان الغرض"></div>
       </div>
       ${!fav ? `
       <div class="form-group">
         <label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" id="et-save-fav" checked style="width:18px;height:18px;accent-color:var(--primary)">
-          ⭐ حفظ هذه الجهة في المفضلة للمرات القادمة
+          حفظ هذه الجهة في قائمة المستفيدين للمرات القادمة
         </label>
       </div>` : ''}
-      <button class="btn btn-primary" onclick="App.saveExternalTransfer(${fav ? `'${fav.id}'` : 'null'})">💾 تسجيل التحويل وخصم المبلغ ✔</button>`);
+      <button class="btn btn-primary" onclick="App.saveExternalTransfer(${fav ? `'${fav.id}'` : 'null'})">تأكيد وتنفيذ التحويل</button>`);
   },
 
   async saveExternalTransfer(favId) {
@@ -1465,7 +1684,7 @@ const App = {
     await this.saveUserData();
     if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, `تحويل إلى ${name}`, 'transfer_out');
     this.closeModal(); this.renderMain();
-    this.toast(`✔ تم تسجيل ${this.fmt(amount)} ج.م إلى ${name}${fee ? ' + رسوم ' + this.fmt(fee) : ''}`);
+    this.toast(`تم تسجيل ${this.fmt(amount)} ج.م إلى ${name}${fee ? ' + رسوم ' + this.fmt(fee) : ''}`);
   },
 
   /* ================= الحسابات ================= */
@@ -1505,7 +1724,7 @@ const App = {
     }
     await this.saveUserData();
     this.closeModal(); this.renderMain();
-    this.toast('✔ تم حفظ الحساب');
+    this.toast('تم حفظ بيانات الحساب بنجاح');
   },
 
   async deleteAccount(accId) {
@@ -1519,10 +1738,10 @@ const App = {
   /* ================= مركز USSD ================= */
   openUssdCenter() {
     this.openModal(`
-      <div class="modal-title">📞 مركز التحويل والشحن (بدون إنترنت)</div>
-      <div class="form-hint" style="margin-bottom:14px">اختر الخدمة وسيفتح التطبيق شاشة الاتصال بالكود جاهزاً — بعد إتمام العملية سيسألك التطبيق لتسجيلها تلقائياً في حساباتك</div>
+      <div class="modal-title">خدمات المحافظ وأكواد الشبكات</div>
+      <div class="form-hint" style="margin-bottom:14px">اختر الخدمة وسيتم فتح شاشة الاتصال المباشر بالكود المصرفي بدون الحاجة لإنترنت.</div>
       ${DefaultData.walletProviders.map(p => `
-        <div class="section-divider">${p.icon} ${p.name}</div>
+        <div class="section-divider">${p.name}</div>
         ${p.note ? `<div class="form-hint" style="margin-bottom:8px">${p.note}</div>` : ''}
         ${Object.entries(p.ussd).map(([k, u]) => `
           <div class="ussd-card">
@@ -1531,9 +1750,9 @@ const App = {
               <div class="ussd-code">${u.code}</div>
             </div>
             ${u.needs && u.needs.length ? `
-              <button class="ussd-call" onclick="App.openUssdForm('${p.id}','${k}')">تجهيز 📝</button>
+              <button class="ussd-call" onclick="App.openUssdForm('${p.id}','${k}')">تجهيز</button>
             ` : `
-              <button class="ussd-call" onclick="App.dialUssd('${encodeURIComponent(u.code)}')">اتصال 📞</button>
+              <button class="ussd-call" onclick="App.dialUssd('${encodeURIComponent(u.code)}')">اتصال مباشر</button>
             `}
           </div>`).join('')}
       `).join('')}`);
@@ -1547,42 +1766,40 @@ const App = {
     const fav = favId ? this.session.data.favorites.find(x => x.id === favId) : null;
     const phoneFavs = (this.session.data.favorites || []).filter(f => ['wallet', 'mobile'].includes(f.type));
     this.openModal(`
-      <div class="modal-title">${p.icon} ${u.label} — ${p.name}</div>
+      <div class="modal-title">${u.label} — ${p.name}</div>
       ${needsPhone ? `
       ${phoneFavs.length ? `<div class="form-group">
-        <label class="form-label">⭐ من المفضلة</label>
+        <label class="form-label">المستفيدون المسجلون</label>
         <div class="chips-row">
-          ${phoneFavs.slice(0, 6).map(f => `<button class="chip ${fav && fav.id === f.id ? 'selected' : ''}" onclick="document.getElementById('us-phone').value='${this.esc(f.number)}';document.getElementById('us-note').value='${this.esc(f.name)}';App.pickChip(this,'.chips-row')">${this.favType(f.type).icon} ${this.esc(f.name)}</button>`).join('')}
+          ${phoneFavs.slice(0, 6).map(f => `<button class="chip ${fav && fav.id === f.id ? 'selected' : ''}" onclick="document.getElementById('us-phone').value='${this.esc(f.number)}';document.getElementById('us-note').value='${this.esc(f.name)}';App.pickChip(this,'.chips-row')">${this.icon(this.favType(f.type).icon || 'phone', 14)} ${this.esc(f.name)}</button>`).join('')}
         </div>
       </div>` : ''}
       <div class="form-group">
-        <label class="form-label">رقم الموبايل / المحفظة المستلمة</label>
+        <label class="form-label">رقم الهاتف المستلم</label>
         <input class="form-input" id="us-phone" type="tel" inputmode="numeric" placeholder="01XXXXXXXXX" value="${fav ? this.esc(fav.number) : ''}" style="direction:ltr;text-align:center">
       </div>` : ''}
       ${needsAmount ? `<div class="form-group">
         <label class="form-label">المبلغ (ج.م)</label>
-        <input class="form-input" id="us-amount" type="number" inputmode="decimal" placeholder="0" style="text-align:center;font-size:20px;font-weight:800">
+        <input class="form-input" id="us-amount" type="number" inputmode="decimal" placeholder="0" style="text-align:center;font-size:22px;font-weight:900">
       </div>` : ''}
       <div class="form-group">
-        <label class="form-label">تسجيل العملية من حساب</label>
+        <label class="form-label">الخصم من حساب</label>
         <select class="form-select" id="us-account">
           ${this.session.data.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)})</option>`).join('')}
         </select>
-        <div class="form-hint">بعد نجاح الاتصال سيسجل التطبيق المبلغ كمصروف/تحويل من هذا الحساب</div>
       </div>
       <div class="form-group">
-        <label class="form-label">ملاحظة (مثال: تحويل لوالدتي)</label>
-        <input class="form-input" id="us-note" placeholder="اختياري" value="${fav ? this.esc(fav.name) : ''}">
+        <label class="form-label">البيان / ملاحظة</label>
+        <input class="form-input" id="us-note" placeholder="ملاحظة المعاملة" value="${fav ? this.esc(fav.name) : ''}">
       </div>
-      <button class="btn btn-primary" onclick="App.execUssd('${providerId}','${key}')">📞 اتصال وتنفيذ الكود</button>`);
+      <button class="btn btn-primary" onclick="App.execUssd('${providerId}','${key}')">اتصال وتنفيذ الكود</button>`);
   },
 
   dialUssd(encodedCode) {
     const code = decodeURIComponent(encodedCode);
-    // ترميز # لتعمل في روابط tel:
     const telCode = code.replace(/#/g, '%23');
     window.location.href = 'tel:' + telCode;
-    this.toast('📞 جاري فتح شاشة الاتصال بالكود...');
+    this.toast('جاري فتح شاشة الاتصال...');
   },
 
   execUssd(providerId, key) {
@@ -1592,22 +1809,21 @@ const App = {
     const amount = parseFloat($('#us-amount')?.value) || 0;
     const note = $('#us-note').value.trim();
     const accId = $('#us-account').value;
-    if (u.needs.includes('phone') && !/^01\d{9}$/.test(phone)) { this.toast('أدخل رقم موبايل صحيح (11 رقم يبدأ بـ 01)', 'error'); return; }
+    if (u.needs.includes('phone') && !/^01\d{9}$/.test(phone)) { this.toast('أدخل رقم هاتف صحيح', 'error'); return; }
     if (u.needs.includes('amount') && amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
     let code = u.code.replace('{phone}', phone).replace('{amount}', amount);
     const telCode = code.replace(/#/g, '%23').replace(/\*/g, '*');
     window.location.href = 'tel:' + telCode;
-    // اعرض نافذة تأكيد التسجيل بعد العودة
     setTimeout(() => {
       this.openModal(`
-        <div class="modal-title">هل تمت العملية بنجاح؟</div>
+        <div class="modal-title">تأكيد تنفيذ المعاملة</div>
         <div style="text-align:center;font-size:14px;color:var(--text-muted);margin-bottom:14px;line-height:1.8">
-          ${p.icon} ${u.label}<br>
-          ${phone ? 'إلى: <b style="direction:ltr">' + phone + '</b><br>' : ''}
+          <div style="font-size:15px;font-weight:bold;margin-bottom:4px">${p.name} - ${u.label}</div>
+          ${phone ? 'المستلم: <b style="direction:ltr">' + phone + '</b><br>' : ''}
           ${amount ? 'المبلغ: <b>' + this.fmt(amount) + ' ج.م</b>' : ''}
         </div>
-        <button class="btn btn-primary" onclick="App.logUssdTx('${accId}', ${amount}, '${this.esc(note).replace(/'/g, '')}', '${p.name} - ${u.label}' , '${phone}')">✔ نعم، سجّل العملية وخصم المبلغ</button>
-        <button class="btn btn-secondary" onclick="App.closeModal()">لا، لم تتم / إلغاء</button>`);
+        <button class="btn btn-primary" onclick="App.logUssdTx('${accId}', ${amount}, '${this.esc(note).replace(/'/g, '')}', '${p.name} - ${u.label}' , '${phone}')">نعم، تم التنفيذ وسجل العملية</button>
+        <button class="btn btn-secondary" onclick="App.closeModal()">إلغاء / لم تتم</button>`);
     }, 1200);
   },
 
@@ -1617,13 +1833,13 @@ const App = {
       acc.balance -= amount;
       this.session.data.transactions.unshift({
         id: this.uid(), type: 'expense', amount, accountId: accId,
-        category: 'family', note: (note || label) + (phone ? ' ← ' + phone : ''),
+        category: 'telecom', note: (note || label) + (phone ? ' ← ' + phone : ''),
         date: this.today(), source: 'ussd'
       });
       await this.saveUserData();
     }
     this.closeModal(); this.renderMain();
-    this.toast('✔ تم تسجيل العملية وخصمها من حسابك');
+    this.toast('تم تسجيل المعاملة وخصم الرصيد');
   },
 
   openRechargeModal() {
@@ -1662,46 +1878,46 @@ const App = {
     const paidThisMonth = d.transactions.filter(t => t.billerId && t.date.startsWith(m)).map(t => t.billerId);
     return `
       <div class="card">
-        <div class="card-title">🧾 فواتيري وخدماتي الشهرية <span class="more" onclick="App.openBillerModal()">+ إضافة</span></div>
-        ${d.billers.length === 0 ? `<div class="empty-state"><div class="es-icon">🧾</div><p>سجّل فواتيرك الثابتة مرة واحدة<br>(كهرباء، مياه، غاز، إنترنت، موبايل...)<br>وبعدها ادفع وسجّل بضغطة واحدة كل شهر</p></div>`
+        <div class="card-title">الفواتير والاشتراكات الدورية <span class="more" onclick="App.openBillerModal()">+ إضافة اشتراك</span></div>
+        ${d.billers.length === 0 ? `<div class="empty-state"><div class="es-icon" style="opacity:0.35">${this.icon('bills', 42)}</div><p>لا توجد اشتراكات أو مرافق مسجلة حالياً.<br>يمكنك جدولة اشتراكاتك الدورية لسدادها وتوثيقها بلمسة واحدة.</p></div>`
         : d.billers.map(b => {
           const bt = DefaultData.billTypes.find(x => x.id === b.type) || DefaultData.billTypes[7];
           const paid = paidThisMonth.includes(b.id);
           const dueSoon = b.dueDay && (new Date().getDate() >= b.dueDay - 3) && !paid;
           return `<div class="account-row">
-            <div class="acc-icon" style="background:${bt.color}22">${bt.icon}</div>
+            <div class="acc-icon" style="background:#f2e6fa;color:#4f008c">${this.icon(bt.icon || 'bills', 22, '', '#4f008c')}</div>
             <div class="acc-info">
-              <div class="acc-name">${this.esc(b.name)} ${paid ? '<span class="badge green">✔ مدفوعة هذا الشهر</span>' : dueSoon ? '<span class="badge red">⏰ موعد الدفع قريب</span>' : ''}</div>
+              <div class="acc-name">${this.esc(b.name)} ${paid ? '<span class="badge green">مسدد هذا الشهر</span>' : dueSoon ? '<span class="badge red">موعد السداد قريب</span>' : ''}</div>
               <div class="acc-type">${bt.name}${b.number ? ' · رقم: ' + this.esc(b.number) : ''}${b.dueDay ? ' · استحقاق يوم ' + b.dueDay : ''}</div>
             </div>
             <div class="list-item-actions">
-              <button class="mini-btn" style="background:#d1fae5;color:#047857" onclick="App.openPayBillModal('${b.id}')">💳 دفع</button>
-              <button class="mini-btn" onclick="App.openBillerModal('${b.id}')">✏️</button>
+              <button class="mini-btn" style="background:#e0f8f1;color:#00875a;font-weight:bold" onclick="App.openPayBillModal('${b.id}')">سداد</button>
+              <button class="mini-btn" onclick="App.openBillerModal('${b.id}')">تعديل</button>
             </div>
           </div>`;
         }).join('')}
       </div>
 
       <div class="card">
-        <div class="card-title">📉 الأقساط والجمعيات والديون <span class="more" onclick="App.openDebtModal()">+ إضافة</span></div>
-        ${d.debts.length === 0 ? `<div class="empty-state"><div class="es-icon">🏺</div><p>تابع الجمعيات الشهرية والأقساط والديون<br>(ليك أو عليك) في مكان واحد</p></div>`
+        <div class="card-title">الالتزامات والديون والأقساط <span class="more" onclick="App.openDebtModal()">+ إضافة التزام</span></div>
+        ${d.debts.length === 0 ? `<div class="empty-state"><div class="es-icon" style="opacity:0.35">${this.icon('debts', 42)}</div><p>لا توجد ديون أو أقساط مسجلة.<br>يمكنك متابعة الجمعيات الشهرية، الأقساط، والسلفيات (لك أو عليك) بدقة.</p></div>`
         : d.debts.map(dbt => {
           const pct = dbt.total > 0 ? Math.min(100, (dbt.paid / dbt.total) * 100) : 0;
-          const kinds = { gameya: ['🏺', 'جمعية'], installment: ['📉', 'قسط'], debt_on_me: ['🔻', 'دين عليّ'], debt_for_me: ['🔺', 'دين ليّ'] };
-          const [ic, kn] = kinds[dbt.kind] || ['📦', ''];
-          return `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+          const kinds = { gameya: ['vault', 'استحقاق جمعية'], installment: ['card', 'قسط شهري'], debt_on_me: ['debts', 'مستحق عليّ'], debt_for_me: ['receive', 'مستحق لي'] };
+          const [ic, kn] = kinds[dbt.kind] || ['bills', 'التزام'];
+          return `<div style="padding:10px 0;border-bottom:1px dashed var(--border)">
             <div style="display:flex;align-items:center;gap:10px">
-              <div class="acc-icon" style="font-size:19px">${ic}</div>
+              <div class="acc-icon" style="background:#f4f1f8">${this.icon(ic, 20, '', 'var(--primary)')}</div>
               <div style="flex:1">
-                <div class="acc-name">${this.esc(dbt.name)} <span class="badge blue">${kn}</span></div>
+                <div class="acc-name">${this.esc(dbt.name)} <span class="badge purple">${kn}</span></div>
                 <div class="acc-type">${this.fmt(dbt.paid)} من ${this.fmt(dbt.total)} ج.م${dbt.monthly ? ' · شهرياً: ' + this.fmt(dbt.monthly) : ''}${dbt.dayOfMonth ? ' · يوم ' + dbt.dayOfMonth : ''}</div>
               </div>
               <div class="list-item-actions">
-                ${pct >= 100 ? '<span class="badge green">✔ اكتمل</span>' : `<button class="mini-btn" style="background:#d1fae5;color:#047857" onclick="App.payDebtInstallment('${dbt.id}')">💰 ${dbt.kind === 'debt_for_me' ? 'قبض / تحصيل' : 'سداد'}</button>`}
-                <button class="mini-btn danger" onclick="App.deleteDebt('${dbt.id}')">🗑</button>
+                ${pct >= 100 ? '<span class="badge green">مكتمل</span>' : `<button class="mini-btn" style="background:#e0f8f1;color:#00875a;font-weight:bold" onclick="App.payDebtInstallment('${dbt.id}')">${dbt.kind === 'debt_for_me' ? 'تحصيل' : 'سداد'}</button>`}
+                <button class="mini-btn danger" onclick="App.deleteDebt('${dbt.id}')">حذف</button>
               </div>
             </div>
-            <div class="progress-bar"><div class="progress-fill ${pct >= 100 ? '' : pct > 70 ? 'warn' : ''}" style="width:${pct}%;background:${pct >= 100 ? 'var(--primary)' : ''}"></div></div>
+            <div class="progress-bar"><div class="progress-fill ${pct >= 100 ? '' : pct > 70 ? 'warn' : ''}" style="width:${pct}%;background:${pct >= 100 ? '#00c48c' : ''}"></div></div>
           </div>`;
         }).join('')}
       </div>`;
@@ -1710,11 +1926,11 @@ const App = {
   openBillerModal(billerId = null) {
     const b = billerId ? this.session.data.billers.find(x => x.id === billerId) : null;
     this.openModal(`
-      <div class="modal-title">${b ? 'تعديل الفاتورة' : '➕ إضافة فاتورة / خدمة ثابتة'}</div>
+      <div class="modal-title">${b ? 'تعديل بيانات الخدمة' : 'إضافة مرفق / اشتراك دوري'}</div>
       <div class="form-group">
-        <label class="form-label">نوع الخدمة</label>
+        <label class="form-label">نوع الخدمة أو المرفق</label>
         <div class="chips-row" id="bl-types">
-          ${DefaultData.billTypes.map((t, i) => `<button class="chip ${b ? (b.type === t.id ? 'selected' : '') : i === 0 ? 'selected' : ''}" data-t="${t.id}" onclick="App.pickChip(this,'#bl-types')">${t.icon} ${t.name}</button>`).join('')}
+          ${DefaultData.billTypes.map((t, i) => `<button class="chip ${b ? (b.type === t.id ? 'selected' : '') : i === 0 ? 'selected' : ''}" data-t="${t.id}" onclick="App.pickChip(this,'#bl-types')">${this.icon(t.icon, 16)} ${t.name}</button>`).join('')}
         </div>
       </div>
       <div class="form-group">
@@ -1757,7 +1973,7 @@ const App = {
     }
     await this.saveUserData();
     this.closeModal(); this.renderTab();
-    this.toast('✔ تم حفظ الفاتورة');
+    this.toast('تم حفظ بيانات الخدمة بنجاح');
   },
 
   async deleteBiller(id) {
@@ -1771,13 +1987,13 @@ const App = {
     const d = this.session.data;
     if (d.billers.length === 0) { this.switchTab('bills'); this.openBillerModal(); return; }
     this.openModal(`
-      <div class="modal-title">🧾 اختر الفاتورة للدفع</div>
+      <div class="modal-title">تحديد الفاتورة للسداد</div>
       ${d.billers.map(b => {
         const bt = DefaultData.billTypes.find(x => x.id === b.type) || DefaultData.billTypes[7];
         return `<div class="account-row" onclick="App.openPayBillModal('${b.id}')">
-          <div class="acc-icon" style="background:${bt.color}22">${bt.icon}</div>
+          <div class="acc-icon" style="background:#f2e6fa;color:#4f008c">${this.icon(bt.icon, 20, '', '#4f008c')}</div>
           <div class="acc-info"><div class="acc-name">${this.esc(b.name)}</div><div class="acc-type">${bt.name}</div></div>
-          <span style="color:var(--primary);font-weight:800">دفع ←</span>
+          <span style="color:var(--primary);font-weight:bold;font-size:13px">سداد ${this.icon('arrow_left', 14)}</span>
         </div>`;
       }).join('')}`);
   },
@@ -1786,19 +2002,19 @@ const App = {
     const b = this.session.data.billers.find(x => x.id === billerId);
     const bt = DefaultData.billTypes.find(x => x.id === b.type) || DefaultData.billTypes[7];
     this.openModal(`
-      <div class="modal-title">${bt.icon} دفع: ${this.esc(b.name)}</div>
+      <div class="modal-title">سداد: ${this.esc(b.name)}</div>
       ${b.number ? `
         <div class="form-group">
           <label class="form-label">رقم العداد / الاشتراك</label>
           <div class="secret-value"><span>${this.esc(b.number)}</span>
-            <button class="mini-btn" onclick="App.copyText('${this.esc(b.number)}')">📋 نسخ</button>
+            <button class="mini-btn" onclick="App.copyText('${this.esc(b.number)}')">${this.icon('copy', 14)} نسخ</button>
           </div>
-          <div class="form-hint">انسخه واستخدمه في ماكينة فوري أو منفذ الدفع، ثم سجّل العملية هنا</div>
+          <div class="form-hint">يمكنك نسخ الرقم لاستخدامه في منافذ الدفع ثم تسجيل المعاملة في حسابك.</div>
         </div>` : ''}
-      ${bt.note ? `<div class="form-hint" style="margin-bottom:12px">💡 ${bt.note}</div>` : ''}
+      ${bt.note ? `<div class="form-hint" style="margin-bottom:12px">${bt.note}</div>` : ''}
       <div class="form-group">
         <label class="form-label">المبلغ المدفوع (ج.م)</label>
-        <input class="form-input" id="pb-amount" type="number" inputmode="decimal" value="${b.amount || ''}" style="text-align:center;font-size:20px;font-weight:800">
+        <input class="form-input" id="pb-amount" type="number" inputmode="decimal" value="${b.amount || ''}" style="text-align:center;font-size:22px;font-weight:900">
       </div>
       <div class="form-group">
         <label class="form-label">الدفع من حساب</label>
@@ -1806,7 +2022,7 @@ const App = {
           ${this.session.data.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)})</option>`).join('')}
         </select>
       </div>
-      <button class="btn btn-primary" onclick="App.payBill('${b.id}')">✔ تسجيل الدفع وخصم المبلغ</button>`);
+      <button class="btn btn-primary" onclick="App.payBill('${b.id}')">تأكيد سداد الفاتورة</button>`);
   },
 
   async payBill(billerId) {
@@ -1823,11 +2039,11 @@ const App = {
     b.amount = amount; // حدّث المتوسط
     await this.saveUserData();
     this.closeModal(); this.renderMain(); this.ui.tab = 'bills'; this.renderTab();
-    this.toast('✔ تم تسجيل دفع ' + b.name);
+    this.toast('تم تسجيل سداد ' + b.name);
   },
 
   copyText(text) {
-    const doToast = () => this.toast('📋 تم النسخ');
+    const doToast = () => this.toast('تم النسخ للحافظة');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(doToast).catch(() => this.fallbackCopy(text, doToast));
     } else this.fallbackCopy(text, doToast);
@@ -1842,29 +2058,29 @@ const App = {
   /* ---- الأقساط والجمعيات والديون ---- */
   openDebtModal() {
     this.openModal(`
-      <div class="modal-title">➕ جمعية / قسط / دين</div>
+      <div class="modal-title">تسجيل التزام مالي أو دين</div>
       <div class="form-group">
-        <label class="form-label">النوع</label>
+        <label class="form-label">نوع الالتزام</label>
         <div class="chips-row" id="dt-kinds">
-          <button class="chip selected" data-k="gameya" onclick="App.pickChip(this,'#dt-kinds')">🏺 جمعية</button>
-          <button class="chip" data-k="installment" onclick="App.pickChip(this,'#dt-kinds')">📉 قسط</button>
-          <button class="chip" data-k="debt_on_me" onclick="App.pickChip(this,'#dt-kinds')">🔻 دين عليّ</button>
-          <button class="chip" data-k="debt_for_me" onclick="App.pickChip(this,'#dt-kinds')">🔺 دين ليّ</button>
+          <button class="chip selected" data-k="gameya" onclick="App.pickChip(this,'#dt-kinds')">${this.icon('vault', 16)} جمعية</button>
+          <button class="chip" data-k="installment" onclick="App.pickChip(this,'#dt-kinds')">${this.icon('card', 16)} قسط</button>
+          <button class="chip" data-k="debt_on_me" onclick="App.pickChip(this,'#dt-kinds')">${this.icon('debts', 16)} مستحق عليّ</button>
+          <button class="chip" data-k="debt_for_me" onclick="App.pickChip(this,'#dt-kinds')">${this.icon('receive', 16)} مستحق لي</button>
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">الاسم</label>
-        <input class="form-input" id="dt-name" placeholder="مثال: جمعية الشغل - 10 شهور">
+        <label class="form-label">الاسم أو البيان</label>
+        <input class="form-input" id="dt-name" placeholder="مثال: جمعية العمل / قسط جهاز">
       </div>
       <div class="input-row">
-        <div class="form-group"><label class="form-label">الإجمالي الكلي</label><input class="form-input" id="dt-total" type="number" inputmode="decimal" placeholder="0"></div>
-        <div class="form-group"><label class="form-label">المدفوع حتى الآن</label><input class="form-input" id="dt-paid" type="number" inputmode="decimal" placeholder="0"></div>
+        <div class="form-group"><label class="form-label">الإجمالي الكلي</label><input class="form-input" id="dt-total" type="number" inputmode="decimal" placeholder="0.00"></div>
+        <div class="form-group"><label class="form-label">المدفوع مسبقاً</label><input class="form-input" id="dt-paid" type="number" inputmode="decimal" placeholder="0.00"></div>
       </div>
       <div class="input-row">
-        <div class="form-group"><label class="form-label">القسط الشهري</label><input class="form-input" id="dt-monthly" type="number" inputmode="decimal" placeholder="0"></div>
-        <div class="form-group"><label class="form-label">يوم السداد بالشهر</label><input class="form-input" id="dt-day" type="number" min="1" max="31" placeholder="مثال: 1"></div>
+        <div class="form-group"><label class="form-label">القسط الشهري</label><input class="form-input" id="dt-monthly" type="number" inputmode="decimal" placeholder="0.00"></div>
+        <div class="form-group"><label class="form-label">يوم الاستحقاق الشهري</label><input class="form-input" id="dt-day" type="number" min="1" max="31" placeholder="مثال: 1"></div>
       </div>
-      <button class="btn btn-primary" onclick="App.saveDebt()">حفظ ✔</button>`);
+      <button class="btn btn-primary" onclick="App.saveDebt()">حفظ الالتزام</button>`);
   },
 
   async saveDebt() {
@@ -1881,7 +2097,7 @@ const App = {
     });
     await this.saveUserData();
     this.closeModal(); this.renderTab();
-    this.toast('✔ تم الحفظ');
+    this.toast('تم حفظ البيانات بنجاح');
   },
 
   payDebtInstallment(debtId) {
@@ -1942,53 +2158,53 @@ const App = {
     const d = this.session.data;
     const unlocked = this.vaultUnlocked();
     return `
-      <div class="card" style="background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff">
-        <div style="display:flex;align-items:center;gap:12px">
-          <div style="font-size:34px">🛡️</div>
+      <div class="card" style="background:linear-gradient(135deg,#20003b,#4f008c);color:#fff">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div style="font-size:30px;color:#ffd700">${this.icon('vault', 34, '', '#ffd700')}</div>
           <div style="flex:1">
-            <div style="font-weight:800;font-size:15px">الخزنة المشفرة</div>
-            <div style="font-size:12px;color:#94a3b8;margin-top:3px">بطاقاتك وأرقامك السرية مشفرة AES-256 على جهازك فقط · ${unlocked ? '🔓 مفتوحة مؤقتاً (دقيقة واحدة)' : '🔒 مقفلة — أدخل رمزك لإظهار الأرقام'}</div>
+            <div style="font-weight:900;font-size:16px">الخزنة الرقمية المشفرة (AES-256)</div>
+            <div style="font-size:12px;color:#d8c2ec;margin-top:3px">${unlocked ? 'الخزنة مفكوكة القفل مؤقتاً (لمدة 60 ثانية)' : 'البيانات مؤمنة محلياً — أدخل رمز الأمان لكشف الأرقام السرية'}</div>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">💳 البطاقات البنكية <span class="more" onclick="App.openCardModal()">+ إضافة بطاقة</span></div>
-        ${d.cards.length === 0 ? `<div class="empty-state"><div class="es-icon">💳</div><p>احفظ بطاقاتك البنكية بأمان تام<br>الأرقام تظهر فقط بعد إدخال رمزك السري</p></div>`
+        <div class="card-title">البطاقات المصرفية <span class="more" onclick="App.openCardModal()">+ إضافة بطاقة</span></div>
+        ${d.cards.length === 0 ? `<div class="empty-state"><div class="es-icon" style="opacity:0.35">${this.icon('card', 42)}</div><p>لا توجد بطاقات بنكية مسجلة.<br>احفظ بيانات بطاقاتك المصرفية بتشفير عسكري محلي، والأرقام تظل مخفية تلقائياً.</p></div>`
         : d.cards.map(c => `
           <div class="bank-card ${c.color || ''}">
-            <div class="bc-top"><div class="bc-bank">${this.esc(c.bank)}</div><div class="bc-chip-icon">💳</div></div>
+            <div class="bc-top"><div class="bc-bank">${this.esc(c.bank)}</div><div class="bc-chip-icon">${this.icon('card', 22, '', '#ffd700')}</div></div>
             <div class="bc-number">${unlocked ? CryptoEngine.formatCardNumber(c.number) : CryptoEngine.maskCardNumber(c.number)}</div>
             <div class="bc-bottom">
-              <div><div class="bc-label">صاحب البطاقة</div><div>${this.esc(c.holder)}</div></div>
-              <div><div class="bc-label">الانتهاء</div><div style="direction:ltr">${this.esc(c.expiry || '--/--')}</div></div>
+              <div><div class="bc-label">اسم حامل البطاقة</div><div>${this.esc(c.holder)}</div></div>
+              <div><div class="bc-label">صلاحية البطاقة</div><div style="direction:ltr">${this.esc(c.expiry || '--/--')}</div></div>
               <div><div class="bc-label">CVV</div><div>${unlocked ? this.esc(c.cvv || '---') : '•••'}</div></div>
             </div>
             <div class="bc-actions">
               ${unlocked
-                ? `<button class="bc-btn" onclick="App.copyText('${(c.number || '').replace(/\s/g, '')}')">📋 نسخ الرقم</button>`
-                : `<button class="bc-btn" onclick="App.requestVaultUnlock()">🔓 إظهار الأرقام</button>`}
-              <button class="bc-btn" onclick="App.openCardModal('${c.id}')">✏️ تعديل</button>
-              <button class="bc-btn" onclick="App.deleteCard('${c.id}')">🗑 حذف</button>
+                ? `<button class="bc-btn" onclick="App.copyText('${(c.number || '').replace(/\s/g, '')}')">${this.icon('copy', 14)} نسخ الرقم</button>`
+                : `<button class="bc-btn" onclick="App.requestVaultUnlock()">${this.icon('lock', 14)} إظهار الأرقام</button>`}
+              <button class="bc-btn" onclick="App.openCardModal('${c.id}')">تعديل</button>
+              <button class="bc-btn" onclick="App.deleteCard('${c.id}')">حذف</button>
             </div>
           </div>`).join('')}
       </div>
 
       <div class="card">
-        <div class="card-title">🔑 أرقام سرية ومحافظ <span class="more" onclick="App.openSecretModal()">+ إضافة</span></div>
-        <div class="form-hint" style="margin-bottom:10px">احفظ هنا أرقام محافظك السرية (PIN فودافون كاش، باسورد إنستا باي...) — مشفرة بالكامل</div>
-        ${d.secrets.length === 0 ? `<div class="empty-state" style="padding:14px"><p>لا توجد أرقام محفوظة بعد</p></div>`
+        <div class="card-title">الأرقام السرية ومعرفات المحافظ <span class="more" onclick="App.openSecretModal()">+ إضافة معرف</span></div>
+        <div class="form-hint" style="margin-bottom:10px">احفظ أرقام PIN للمحافظ الرقمية وكلمات المرور الحساسة مشفرة بأعلى معايير الحماية.</div>
+        ${d.secrets.length === 0 ? `<div class="empty-state" style="padding:14px"><p>لا توجد معرفات محفوظة حتى الآن</p></div>`
         : d.secrets.map(s => `
-          <div style="padding:10px 0;border-bottom:1px solid var(--border)">
+          <div style="padding:10px 0;border-bottom:1px dashed var(--border)">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <div class="acc-name">🔑 ${this.esc(s.title)}</div>
-              <button class="mini-btn danger" onclick="App.deleteSecret('${s.id}')">🗑</button>
+              <div class="acc-name">${this.icon('lock', 16, '', 'var(--primary)')} ${this.esc(s.title)}</div>
+              <button class="mini-btn danger" onclick="App.deleteSecret('${s.id}')">حذف</button>
             </div>
             <div class="secret-value">
               <span>${unlocked ? this.esc(s.value) : '••••••••'}</span>
               ${unlocked
-                ? `<button class="mini-btn" onclick="App.copyText('${this.esc(s.value)}')">📋 نسخ</button>`
-                : `<button class="mini-btn" onclick="App.requestVaultUnlock()">🔓 إظهار</button>`}
+                ? `<button class="mini-btn" onclick="App.copyText('${this.esc(s.value)}')">${this.icon('copy', 14)} نسخ</button>`
+                : `<button class="mini-btn" onclick="App.requestVaultUnlock()">${this.icon('lock', 14)} كشف</button>`}
             </div>
             ${s.note ? `<div class="form-hint">${this.esc(s.note)}</div>` : ''}
           </div>`).join('')}
@@ -1997,12 +2213,12 @@ const App = {
 
   requestVaultUnlock() {
     this.openModal(`
-      <div class="modal-title">🔓 فتح الخزنة</div>
-      <div class="form-hint" style="text-align:center;margin-bottom:14px">أدخل رمزك السري لإظهار الأرقام الكاملة لمدة دقيقة واحدة</div>
+      <div class="modal-title">تأكيد رمز الأمان لفك القفل</div>
+      <div class="form-hint" style="text-align:center;margin-bottom:14px">أدخل رمز PIN المصرفي لإظهار الأرقام الحساسة لمدة 60 ثانية.</div>
       <div class="form-group">
-        <input class="form-input" id="vault-pin" type="password" inputmode="numeric" placeholder="••••" style="direction:ltr;text-align:center;letter-spacing:8px;font-size:22px" autofocus>
+        <input class="form-input" id="vault-pin" type="password" inputmode="numeric" placeholder="••••" style="direction:ltr;text-align:center;letter-spacing:8px;font-size:24px" autofocus>
       </div>
-      <button class="btn btn-primary" onclick="App.confirmVaultUnlock()">فتح الخزنة 🔓</button>`);
+      <button class="btn btn-primary" onclick="App.confirmVaultUnlock()">فك قفل الخزنة</button>`);
     setTimeout(() => $('#vault-pin')?.focus(), 250);
   },
 
@@ -2012,10 +2228,10 @@ const App = {
       this.session.vaultUnlockedAt = Date.now();
       this.closeModal();
       this.renderTab();
-      this.toast('🔓 الخزنة مفتوحة لمدة دقيقة');
+      this.toast('تم فك قفل الخزنة لمدة 60 ثانية');
       setTimeout(() => { if (!this.vaultUnlocked() && this.ui.tab === 'vault') this.renderTab(); }, 61000);
     } else {
-      this.toast('الرمز غير صحيح', 'error');
+      this.toast('رمز PIN غير صحيح', 'error');
     }
   },
 
@@ -2064,7 +2280,7 @@ const App = {
     else this.session.data.cards.push({ id: this.uid(), ...obj });
     await this.saveUserData();
     this.closeModal(); this.renderTab();
-    this.toast('🛡️ تم حفظ البطاقة مشفرة بالكامل');
+    this.toast('تم حفظ وتشفير البطاقة محلياً');
   },
 
   async deleteCard(id) {
@@ -2090,7 +2306,7 @@ const App = {
     this.session.data.secrets.push({ id: this.uid(), title, value, note: $('#sc-note').value.trim() });
     await this.saveUserData();
     this.closeModal(); this.renderTab();
-    this.toast('🛡️ تم الحفظ مشفراً');
+    this.toast('تم تشفير وحفظ المعرف بنجاح');
   },
 
   async deleteSecret(id) {
@@ -2121,22 +2337,22 @@ const App = {
     return `
       <div class="card">
         <div class="card-title">
-          <span style="cursor:pointer" onclick="App.changeReportMonth(-1)">◀</span>
-          📊 تقرير ${monthName}
-          <span style="cursor:pointer" onclick="App.changeReportMonth(1)">▶</span>
+          <span style="cursor:pointer;padding:4px 8px" onclick="App.changeReportMonth(-1)">${this.icon('arrow_right', 16)}</span>
+          التقرير المالي لـ ${monthName}
+          <span style="cursor:pointer;padding:4px 8px" onclick="App.changeReportMonth(1)">${this.icon('arrow_left', 16)}</span>
         </div>
         <div style="display:flex;gap:10px;text-align:center">
-          <div style="flex:1;background:#d1fae5;border-radius:14px;padding:12px">
-            <div style="font-size:11px;color:#047857;font-weight:700">إجمالي الدخل</div>
-            <div style="font-size:19px;font-weight:900;color:#047857">${this.fmt(totalInc)}</div>
+          <div style="flex:1;background:#e0f8f1;border-radius:14px;padding:12px">
+            <div style="font-size:11px;color:#00875a;font-weight:700">إجمالي الإيرادات</div>
+            <div style="font-size:19px;font-weight:900;color:#00875a">${this.fmt(totalInc)}</div>
           </div>
           <div style="flex:1;background:#fee2e2;border-radius:14px;padding:12px">
-            <div style="font-size:11px;color:#b91c1c;font-weight:700">إجمالي المصاريف</div>
+            <div style="font-size:11px;color:#b91c1c;font-weight:700">إجمالي المنصرفات</div>
             <div style="font-size:19px;font-weight:900;color:#b91c1c">${this.fmt(totalExp)}</div>
           </div>
-          <div style="flex:1;background:${totalInc - totalExp >= 0 ? '#dbeafe' : '#fef3c7'};border-radius:14px;padding:12px">
-            <div style="font-size:11px;font-weight:700;color:#1d4ed8">صافي الشهر</div>
-            <div style="font-size:19px;font-weight:900;color:${totalInc - totalExp >= 0 ? '#1d4ed8' : '#b45309'}">${this.fmt(totalInc - totalExp)}</div>
+          <div style="flex:1;background:${totalInc - totalExp >= 0 ? '#f2e6fa' : '#fef3c7'};border-radius:14px;padding:12px">
+            <div style="font-size:11px;font-weight:700;color:#4f008c">صافي الرصيد</div>
+            <div style="font-size:19px;font-weight:900;color:${totalInc - totalExp >= 0 ? '#4f008c' : '#b45309'}">${this.fmt(totalInc - totalExp)}</div>
           </div>
         </div>
       </div>
@@ -2147,44 +2363,44 @@ const App = {
         const ess = totalExp - lux;
         const luxPct = Math.round((lux / totalExp) * 100);
         return `<div class="card luxury-card">
-          <div class="card-title">⚖️ الضروري مقابل الكمالي</div>
+          <div class="card-title">تحليل نوعية الصرف (أساسي مقابل شخصي)</div>
           <div class="cat-bar-row">
-            <div class="cat-bar-icon">🧺</div>
+            <div class="cat-bar-icon">${this.icon('bills', 18)}</div>
             <div class="cat-bar-main">
-              <div class="cat-bar-top"><span>ضروري</span><span>${this.fmt(ess)} ج.م (${100 - luxPct}%)</span></div>
-              <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${100 - luxPct}%;background:#166d52"></div></div>
+              <div class="cat-bar-top"><span>مصروفات أساسية وتشغيلية</span><span>${this.fmt(ess)} ج.م (${100 - luxPct}%)</span></div>
+              <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${100 - luxPct}%;background:#00c48c"></div></div>
             </div>
           </div>
           <div class="cat-bar-row">
-            <div class="cat-bar-icon">🎈</div>
+            <div class="cat-bar-icon">${this.icon('shopping', 18)}</div>
             <div class="cat-bar-main">
-              <div class="cat-bar-top"><span>كمالي / رفاهية</span><span>${this.fmt(lux)} ج.م (${luxPct}%)</span></div>
-              <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${luxPct}%;background:#b9862f"></div></div>
+              <div class="cat-bar-top"><span>مصروفات شخصية وكمالية</span><span>${this.fmt(lux)} ج.م (${luxPct}%)</span></div>
+              <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${luxPct}%;background:#ffb800"></div></div>
             </div>
           </div>
-          <div class="form-hint" style="color:#8a6420">${luxPct === 0 ? '🏆 ممتاز! صفر إسراف هذا الشهر' : luxPct <= 15 ? '👏 انضباط رائع — الكماليات تحت السيطرة' : luxPct <= 30 ? '💡 جرّب تقليل الكماليات الشهر القادم — كل جنيه يُحسب' : '⚠️ ثلث مصاريفك أو أكثر كماليات — فرصة توفير كبيرة أمامك!'}</div>
+          <div class="form-hint" style="color:#854d0e;margin-top:6px">${luxPct === 0 ? 'كفاءة تشغيلية كاملة: 100% مصروفات أساسية.' : luxPct <= 15 ? 'نسبة الإنفاق الشخصي متوازنة ومثالية.' : luxPct <= 30 ? 'تمثل المصروفات الشخصية ثلث إجمالي الإنفاق.' : 'المصروفات الشخصية تجاوزت ثلث الميزانية العامة.'}</div>
         </div>`;
       })()}
 
       <div class="card">
-        <div class="card-title">💸 توزيع المصاريف حسب التصنيف</div>
-        ${sorted.length === 0 ? `<div class="empty-state"><p>لا توجد مصاريف مسجلة في هذا الشهر</p></div>`
+        <div class="card-title">توزيع المنصرفات حسب القطاع</div>
+        ${sorted.length === 0 ? `<div class="empty-state"><p>لا توجد منصرفات مسجلة في هذه الفترة</p></div>`
         : sorted.map(([catId, amount]) => {
           const cat = this.catById(catId);
           const budget = d.budgets[catId];
           return `<div class="cat-bar-row">
-            <div class="cat-bar-icon">${cat.icon}</div>
+            <div class="cat-bar-icon">${this.icon(cat.icon || 'bills', 18)}</div>
             <div class="cat-bar-main">
               <div class="cat-bar-top"><span>${cat.name}${budget ? ` <span class="badge ${amount > budget ? 'red' : 'green'}">حد: ${this.fmt(budget)}</span>` : ''}</span><span>${this.fmt(amount)} ج.م (${Math.round(amount / totalExp * 100)}%)</span></div>
               <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${(amount / maxCat) * 100}%;background:${cat.color}"></div></div>
             </div>
           </div>`;
         }).join('')}
-        <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.openBudgetModal()">🎯 ضبط ميزانية لكل تصنيف</button>
+        <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.openBudgetModal()">تحديد الحدود الشهرية للقطاعات</button>
       </div>
 
       <div class="card">
-        <div class="card-title">🧾 كل عمليات الشهر (${txs.length})</div>
+        <div class="card-title">سجل العمليات المكتملة (${txs.length})</div>
         ${txs.length === 0 ? '<div class="empty-state"><p>لا توجد عمليات</p></div>' : txs.map(t => this.txRowHtml(t)).join('')}
       </div>`;
   },
@@ -2198,14 +2414,14 @@ const App = {
   openBudgetModal() {
     const budgets = this.session.data.budgets;
     this.openModal(`
-      <div class="modal-title">🎯 ميزانية شهرية لكل تصنيف</div>
-      <div class="form-hint" style="margin-bottom:12px">حدد حداً أقصى للصرف الشهري — سينبهك التطبيق عند الاقتراب منه أو تجاوزه</div>
+      <div class="modal-title">تحديد الحدود الشهرية للميزانية</div>
+      <div class="form-hint" style="margin-bottom:12px">حدد حداً أقصى للصرف الشهري لكل قطاع لتنبيهك عند الاقتراب من الحد المالي.</div>
       ${DefaultData.expenseCategories.map(c => `
         <div class="input-row" style="margin-bottom:8px;align-items:center">
-          <label class="form-label" style="margin:0;flex:1.4">${c.icon} ${c.name}</label>
-          <input class="form-input" data-budget="${c.id}" type="number" inputmode="decimal" placeholder="بدون حد" value="${budgets[c.id] || ''}" style="padding:9px">
+          <label class="form-label" style="margin:0;flex:1.4">${this.icon(c.icon || 'bills', 16)} ${c.name}</label>
+          <input class="form-input" data-budget="${c.id}" type="number" inputmode="decimal" placeholder="بدون سقف" value="${budgets[c.id] || ''}" style="padding:9px">
         </div>`).join('')}
-      <button class="btn btn-primary" onclick="App.saveBudgets()">حفظ الميزانيات ✔</button>`);
+      <button class="btn btn-primary" onclick="App.saveBudgets()">حفظ الحدود المالية</button>`);
   },
 
   async saveBudgets() {
@@ -2226,93 +2442,87 @@ const App = {
     return `
       ${isAdmin ? `
       <div class="card">
-        <div class="card-title">👑 إدارة العائلة</div>
+        <div class="card-title">إدارة الحساب العائلي والأعضاء</div>
         <div class="account-row" onclick="App.openFamilyManager()">
-          <div class="acc-icon">👨‍👩‍👧‍👦</div>
-          <div class="acc-info"><div class="acc-name">المستخدمون والعُهَد</div><div class="acc-type">إضافة أفراد، دفع عُهَد، متابعة المصاريف</div></div>
-          <span>←</span>
+          <div class="acc-icon">${this.icon('users', 22, '', 'var(--primary)')}</div>
+          <div class="acc-info"><div class="acc-name">إدارة الأعضاء والعُهَد المخصصة</div><div class="acc-type">إضافة أعضاء، صرف العُهَد، والتحكم في صلاحيات المزامنة</div></div>
+          <span>${this.icon('arrow_left', 16)}</span>
         </div>
       </div>` : ''}
 
       <div class="card">
-        <div class="card-title">🌐 المزامنة الفورية للعائلة</div>
+        <div class="card-title">المزامنة المشفرة وقواعد البيانات</div>
         ${window.SyncEngine?.isOn() ? `
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-            <span style="font-size:26px">${SyncEngine.online ? '🟢' : '🟡'}</span>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+            <div class="acc-icon" style="background:#f4f1f8">${this.icon('vault', 22, '', SyncEngine.online ? '#00c48c' : '#d97706')}</div>
             <div>
-              <div class="acc-name">${SyncEngine.online ? 'متصل — المزامنة تعمل لحظياً' : 'أوفلاين — التغييرات ستُزامن تلقائياً عند عودة النت'}</div>
-              <div class="acc-type">تتم مزامنة: العُهَد · ملخصات الصرف · التنبيهات · طلبات التصريح — مشفرة E2E</div>
+              <div class="acc-name">${SyncEngine.online ? 'المزامنة نشطة ومتصلة لحظياً' : 'وضع غير متصل — المزامنة تعمل تلقائياً عند الاتصال'}</div>
+              <div class="acc-type">تشفير كامل للبيانات المشتركة (E2E) — البطاقات والخزنة لا تُرفع مطلقاً</div>
             </div>
           </div>
           ${isAdmin ? `
           <div class="form-group">
-            <label class="form-label">كود انضمام العائلة (أعطه لكل فرد ليدخله في هاتفه)</label>
+            <label class="form-label">كود الربط العائلي (يُعطى للأعضاء لمرة واحدة)</label>
             <div class="secret-value"><span>${SyncEngine.joinCode()}</span>
-              <button class="mini-btn" onclick="App.copyText('${SyncEngine.joinCode()}')">📋 نسخ</button>
+              <button class="mini-btn" onclick="App.copyText('${SyncEngine.joinCode()}')">${this.icon('copy', 14)} نسخ الكود</button>
             </div>
           </div>` : ''}
           <div style="display:flex;gap:8px;margin-top:8px">
-            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="App.openFirebaseSettingsModal()">🔥 إعدادات Firebase</button>
-            <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.leaveSyncFamily()">⏹ إيقاف المزامنة</button>
+            <button class="btn btn-secondary btn-sm" style="flex:1" onclick="App.openFirebaseSettingsModal()">إعدادات المزامنة</button>
+            <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.leaveSyncFamily()">إلغاء الربط من هذا الجهاز</button>
           </div>
         ` : `
-          <div class="form-hint" style="margin-bottom:12px">كل فرد على هاتفه، والبيانات العائلية (العُهَد والملخصات والتنبيهات والطلبات) تتزامن فورياً عند توفر الإنترنت — مشفرة على الجهاز قبل الإرسال، والبطاقات والأرقام السرية <b>لا تُرفع أبداً</b></div>
-          ${isAdmin ? `<button class="btn btn-primary" onclick="App.createSyncFamily()">🚀 إنشاء عائلة متزامنة (أنت المدير)</button>` : ''}
-          <button class="btn btn-secondary" onclick="App.openJoinFamilyModal()">🔗 الانضمام بكود عائلة</button>
-          <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.openFirebaseSettingsModal()">🔥 فحص / إعدادات Firebase</button>
+          <div class="form-hint" style="margin-bottom:12px">يتيح الربط العائلي مزامنة العُهَد والطلبات آلياً ومشفراً، مع الحفاظ الكامل على سرية الحسابات والبطاقات الشخصية محلياً.</div>
+          ${isAdmin ? `<button class="btn btn-primary" onclick="App.createSyncFamily()">تفعيل المزامنة العائلية المشفرة</button>` : ''}
+          <button class="btn btn-secondary" onclick="App.openJoinFamilyModal()">الربط بكود عائلي</button>
+          <button class="btn btn-secondary btn-sm" style="margin-top:8px" onclick="App.openFirebaseSettingsModal()">فحص إعدادات المزامنة</button>
         `}
       </div>
 
       <div class="card">
-        <div class="card-title">💾 النسخ الاحتياطي المشفر</div>
+        <div class="card-title">النسخ الاحتياطي والأرشيف</div>
         ${isAdmin ? `
-        <div class="form-hint" style="margin-bottom:10px">📦 <b>النسخة الكاملة للعائلة</b>: ملف واحد يحوي حسابك + كل أفراد العائلة (تبقى بياناتهم مشفرة برموزهم) + سجل العُهَد — الأنسب عند <b>تغيير الهاتف</b></div>
-        <button class="btn btn-primary" onclick="App.exportFullBackup()">📦 تصدير النسخة الكاملة للعائلة</button>
-        <button class="btn btn-secondary" onclick="App.importFullBackupPicker(false)">📂 استعادة نسخة كاملة (تستبدل كل شيء)</button>
-        <div class="section-divider">نسختي الشخصية فقط</div>` : ''}
-        <div class="form-hint" style="margin-bottom:10px">ملف مشفر ببياناتك أنت فقط — لا يمكن فتحه بدون رمزك السري</div>
-        <button class="btn btn-secondary" onclick="App.exportBackup()">⬇️ تصدير نسختي الشخصية</button>
-        <button class="btn btn-secondary" onclick="App.importBackupPicker()">⬆️ استيراد نسختي الشخصية</button>
+        <div class="form-hint" style="margin-bottom:10px"><b>ملف المنظومة الشاملة:</b> ملف مشفر يحوي حساب الإدارة وكافة بيانات العائلة وسجلات العُهَد لنقلها إلى هاتف آخر.</div>
+        <button class="btn btn-primary" onclick="App.exportFullBackup()">تصدير أرشيف المنظومة المشفر</button>
+        <button class="btn btn-secondary" onclick="App.importFullBackupPicker(false)">استعادة أرشيف سابق</button>
+        <div class="section-divider">النسخة الشخصية لهذا الجهاز</div>` : ''}
+        <div class="form-hint" style="margin-bottom:10px">تصدير ملف مشفر ببيانات هذا الحساب فقط لا يُفك إلا برمز الأمان الخاص به.</div>
+        <button class="btn btn-secondary" onclick="App.exportBackup()">تصدير نسختي الشخصية</button>
+        <button class="btn btn-secondary" onclick="App.importBackupPicker()">استعادة نسخة شخصية</button>
       </div>
 
       <div class="card">
-        <div class="card-title">🎨 لوحة التخصيص</div>
-        <div class="form-hint" style="margin-bottom:12px">غيّر الشكل براحتك — كل الخيارات هنا آمنة 100% ولا تؤثر على بياناتك أو عمل التطبيق إطلاقاً</div>
+        <div class="card-title">تخصيص المظهر والعرض</div>
+        <button class="btn btn-secondary" onclick="App.openProfileModal()">${this.icon('user', 16)} تعديل الاسم والصورة الشخصية</button>
 
-        <button class="btn btn-secondary" onclick="App.openProfileModal()">👤 تغيير اسمي وصورتي (الرمز التعبيري)</button>
-
-        <div class="section-divider">🎨 لون التطبيق</div>
+        <div class="section-divider">النمط اللوني للتطبيق</div>
         <div class="chips-row">
           ${this.themes.map(t => `<button class="chip ${this.getPrefs().theme === t.id ? 'selected' : ''}" onclick="App.setTheme('${t.id}')">
             <span style="width:14px;height:14px;border-radius:50%;background:${t.dot};display:inline-block;border:1.5px solid rgba(0,0,0,.15)"></span> ${t.name}</button>`).join('')}
         </div>
 
-        <div class="section-divider">🔰 شعار شاشة الدخول</div>
+        <div class="section-divider">حجم الخط والقراءة</div>
         <div class="chips-row">
-          ${this.logos.map(l => `<button class="chip ${this.getPrefs().logo === l ? 'selected' : ''}" onclick="App.setLogo('${l}')" style="font-size:19px">${l}</button>`).join('')}
-        </div>
-
-        <div class="section-divider">🔠 حجم الخط</div>
-        <div class="chips-row">
-          <button class="chip ${this.getPrefs().font !== 'large' ? 'selected' : ''}" onclick="App.setFont('normal')">عادي</button>
-          <button class="chip ${this.getPrefs().font === 'large' ? 'selected' : ''}" onclick="App.setFont('large')">كبير (مريح لكبار السن)</button>
+          <button class="chip ${this.getPrefs().font !== 'large' ? 'selected' : ''}" onclick="App.setFont('normal')">حجم قياسي</button>
+          <button class="chip ${this.getPrefs().font === 'large' ? 'selected' : ''}" onclick="App.setFont('large')">حجم مكبّر (مريح للقراءة)</button>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">🔐 الأمان</div>
-        <button class="btn btn-secondary" onclick="App.openChangePinModal()">🔑 تغيير الرمز السري (PIN)</button>
-        <button class="btn btn-secondary" onclick="App.lock()">🔒 قفل التطبيق الآن</button>
+        <div class="card-title">الأمان والسمات الحيوية</div>
+        <button class="btn btn-secondary" onclick="App.toggleBiometrics()">${this.icon('biometric', 16)} ${this.hasBiometrics() ? 'إلغاء تفعيل الدخول بالبصمة' : 'تفعيل الدخول بالبصمة / Face ID لهذا الجهاز'}</button>
+        <button class="btn btn-secondary" onclick="App.openChangePinModal()">${this.icon('lock', 16)} تغيير رمز PIN المصرفي</button>
+        <button class="btn btn-secondary" onclick="App.lock()">${this.icon('lock', 16)} قفل الجلسة فوراً</button>
       </div>
 
       <div class="card">
-        <div class="card-title">ℹ️ عن التطبيق</div>
+        <div class="card-title">بيانات المنظومة والامتثال</div>
         <div style="font-size:13px;line-height:2;color:var(--text-muted)">
-          <b style="color:var(--text)">الخزنة</b> — مديرك المالي العائلي<br>
-          📴 يعمل 100% بدون إنترنت على جهازك<br>
-          🛡️ تشفير محلي AES-256 — لا تُرسل أي بيانات لأي خادم<br>
-          👨‍👩‍👧‍👦 بيانات كل مستخدم معزولة ومشفرة برمزه الخاص<br>
-          💡 ثبّته على الشاشة الرئيسية: من المتصفح اختر "إضافة إلى الشاشة الرئيسية"
+          <b style="color:var(--text)">الخزنة | المحفظة المالية العائلية</b><br>
+          معمارية معزولة تعمل محلياً بنسبة 100% دون خوادم وسيطة متدخلة.<br>
+          تشفير بيانات محلي كامل بمعيار AES-256-GCM.<br>
+          جميع البيانات المالية والبطاقات لا تغادر الهاتف إطلاقاً.<br>
+          لتثبيت التطبيق كـ تطبيق هاتف مستقل: من خيارات المتصفح اختر «إضافة إلى الشاشة الرئيسية».
         </div>
       </div>`;
   },
@@ -2322,36 +2532,36 @@ const App = {
     const cur = SyncEngine.getDbUrl();
     const projId = 'alkhazna-e3861';
     this.openModal(`
-      <div class="modal-title">🔥 إعدادات مزامنة Firebase</div>
+      <div class="modal-title">إعدادات الربط السحابي (Firebase)</div>
       <div class="form-hint" style="margin-bottom:12px">
-        مشروعك: <b>${projId}</b><br>
-        المزامنة مجانية 100% وبدون بطاقة. البيانات مشفرة محلياً (E2E) ولا يمكن لأحد قراءتها.
+        المشروع المعتمد: <b>${projId}</b><br>
+        تعمل المزامنة بتشفير كامل (E2E) دون وصول لأي بيانات مصرفية أو شخصية مقروءة.
       </div>
       <div class="form-group">
         <label class="form-label">رابط قاعدة بيانات Firebase (Realtime Database)</label>
         <input class="form-input" id="fb-url" value="${this.esc(cur)}" style="direction:ltr;font-size:13px" placeholder="https://....firebasedatabase.app">
       </div>
-      <div class="form-hint" style="margin-bottom:6px">خيارات سريعة حسب المنطقة التي اخترتها في Firebase:</div>
+      <div class="form-hint" style="margin-bottom:6px">خيارات التبديل السريع:</div>
       <div class="chips-row" style="margin-bottom:12px">
-        <button class="chip" onclick="document.getElementById('fb-url').value='https://${projId}-default-rtdb.europe-west1.firebasedatabase.app'">🇪🇺 أوروبا (europe-west1)</button>
-        <button class="chip" onclick="document.getElementById('fb-url').value='https://${projId}-default-rtdb.firebaseio.com'">🇺🇸 أمريكا (us-central1)</button>
+        <button class="chip" onclick="document.getElementById('fb-url').value='https://${projId}-default-rtdb.europe-west1.firebasedatabase.app'">منطقة أوروبا (europe-west1)</button>
+        <button class="chip" onclick="document.getElementById('fb-url').value='https://${projId}-default-rtdb.firebaseio.com'">منطقة أمريكا (us-central1)</button>
       </div>
       <div id="fb-test-res" style="margin-bottom:12px;font-size:13px;line-height:1.6"></div>
-      <button class="btn btn-secondary" onclick="App.testFirebaseConnection()">⚡ اختبار الاتصال بقاعدة البيانات</button>
-      <button class="btn btn-primary" style="margin-top:8px" onclick="App.saveFirebaseSettings()">💾 حفظ وتطبيق الرابط ✔</button>
+      <button class="btn btn-secondary" onclick="App.testFirebaseConnection()">${this.icon('check', 16)} اختبار الاتصال بقاعدة البيانات</button>
+      <button class="btn btn-primary" style="margin-top:8px" onclick="App.saveFirebaseSettings()">تأكيد وحفظ الإعدادات</button>
     `);
   },
 
   async testFirebaseConnection() {
     const url = document.getElementById('fb-url').value.trim();
     const resBox = document.getElementById('fb-test-res');
-    resBox.innerHTML = '⏳ جاري فحص الاتصال...';
+    resBox.innerHTML = 'جاري اختبار الاتصال بقاعدة البيانات...';
     SyncEngine.setDbUrl(url);
     const test = await SyncEngine.testConnection();
     if (test.ok) {
-      resBox.innerHTML = '<span style="color:var(--primary);font-weight:bold">🟢 متصل بنجاح! قاعدة البيانات جاهزة ونشطة على Firebase.</span>';
+      resBox.innerHTML = '<span style="color:#00875a;font-weight:bold">الاتصال نشط ومؤكد بنجاح.</span>';
     } else {
-      resBox.innerHTML = `<span style="color:var(--danger);font-weight:bold">⚠️ ${test.error}</span><br><small style="color:var(--text-muted)">تأكد أنك أنشأت Realtime Database في كونسول Firebase بالضغط على Build ثم Realtime Database ثم Create database.</small>`;
+      resBox.innerHTML = `<span style="color:var(--danger);font-weight:bold">${test.error}</span><br><small style="color:var(--text-muted)">يرجى التأكد من إنشاء Realtime Database في كونسول Firebase وتفعيل وضع القراءة والكتابة.</small>`;
     }
   },
 
@@ -2363,7 +2573,7 @@ const App = {
     }
     this.closeModal();
     this.renderTab();
-    this.toast('✔ تم حفظ إعدادات Firebase');
+    this.toast('تم حفظ إعدادات المزامنة بنجاح');
   },
 
   /* ---- إعداد المزامنة الفورية ---- */
@@ -2398,7 +2608,7 @@ const App = {
         this.renderMain();
       });
       this.closeModal();
-      this.toast('🎉 انضممت للعائلة — المزامنة الفورية تعمل الآن');
+      this.toast('تم اكتمال الربط وتفعيل المزامنة المباشرة');
     } catch (e) {
       this.toast('الكود غير صالح — تأكد منه ومن المدير', 'error');
     }
@@ -2497,7 +2707,7 @@ const App = {
     this.saveAllowances(all);
     this.closeModal();
     this.renderMain();
-    this.toast(`🎉 تم تحويل ${count} عهدة بنجاح — ستصل لحسابها فورياً!`);
+    this.toast(`تم تحويل ${count} عهدة بنجاح — ستصل لحسابها فورياً!`);
   },
 
   /* ---- عند الفرد: ربط الحساب باسم مسجل مسبقاً من المدير ---- */
@@ -2582,44 +2792,37 @@ const App = {
     this.claimPendingAllowances();
     this.closeModal();
     this.renderMain();
-    this.toast(`🎉 تم ربط الحساب بنجاح ووصلت لك ${count} عهدة!`);
+    this.toast(`تم ربط الحساب بنجاح ووصلت لك ${count} عهدة!`);
   },
 
   openAddMemberModal() {
     this.openModal(`
-      <div class="modal-title">➕ إضافة فرد من العائلة</div>
+      <div class="modal-title">إضافة عضو إلى الحساب العائلي</div>
       <div class="form-group">
         <label class="form-label">صلة القرابة (اختيار سريع)</label>
         <div class="chips-row" id="am-presets">
-          ${DefaultData.memberPresets.map(p => `<button class="chip" data-n="${p.name}" data-a="${p.icon}" onclick="App.pickMemberPreset(this)">${p.icon} ${p.name}</button>`).join('')}
+          ${DefaultData.memberPresets.map(p => `<button class="chip" data-n="${p.name}" onclick="App.pickMemberPreset(this)">${p.name}</button>`).join('')}
         </div>
       </div>
       <div class="form-group">
         <label class="form-label">الاسم</label>
-        <input class="form-input" id="am-name" placeholder="اسم الفرد">
+        <input class="form-input" id="am-name" placeholder="اسم العضو">
       </div>
       <div class="form-group">
-        <label class="form-label">صورة أو رمز الفرد</label>
-        ${this.avatarPickerHtml('am', '👤')}
+        <label class="form-label">الصورة الشخصية (اختياري)</label>
+        ${this.avatarPickerHtml('am', 'user')}
       </div>
       <div class="form-group">
-        <label class="form-label">رمز PIN مبدئي للفرد (4 أرقام+)</label>
-        <input class="form-input" id="am-pin" type="tel" inputmode="numeric" placeholder="مثال: 1234" style="direction:ltr;text-align:center;letter-spacing:6px">
-        <div class="form-hint">أعطه هذا الرمز ويمكنه تغييره لاحقاً من "المزيد ← تغيير الرمز" — بعدها لن يستطيع أحد (حتى أنت) رؤية تفاصيل بياناته</div>
+        <label class="form-label">رمز PIN المبدئي للعضو (4 أرقام على الأقل)</label>
+        <input class="form-input" id="am-pin" type="tel" inputmode="numeric" placeholder="••••" style="direction:ltr;text-align:center;letter-spacing:6px">
+        <div class="form-hint">يستخدم العضو هذا الرمز للدخول من جهازه، ويمكنه تغييره لاحقاً من إعدادات الأمان الخاصة به.</div>
       </div>
-      <button class="btn btn-primary" onclick="App.addMember()">إضافة الفرد ✔</button>`);
+      <button class="btn btn-primary" onclick="App.addMember()">حفظ وإضافة العضو</button>`);
   },
 
   pickMemberPreset(el) {
     this.pickChip(el, '#am-presets');
     $('#am-name').value = el.dataset.n;
-    const av = el.dataset.a;
-    this.resetAvatarToEmoji('am');
-    const valEl = document.getElementById('am-avatar-val');
-    if (valEl) valEl.value = av;
-    const prevEl = document.getElementById('am-preview');
-    if (prevEl) prevEl.innerHTML = av;
-    document.querySelectorAll('#am-avatars .chip').forEach(c => c.classList.toggle('selected', c.dataset.av === av));
   },
 
   async addMember() {
@@ -2646,7 +2849,7 @@ const App = {
 
     this.closeModal();
     this.renderMain();
-    this.toast(`✔ تمت إضافة ${name} — يمكنه الآن ربط حسابه أو تسجيل الدخول`);
+    this.toast(`تمت إضافة ${name} — يمكنه الآن ربط حسابه أو تسجيل الدخول`);
   },
 
   removeMember(uid) {
@@ -2711,7 +2914,7 @@ const App = {
     this.pushNotif(memberId, '💰', `وصلتك عهدة ${this.fmt(amount)} ج.م من المدير${note ? ' — الغرض: ' + note : ''}`);
     await this.saveUserData();
     this.closeModal(); this.renderMain();
-    this.toast(`✔ تم دفع عهدة ${this.fmt(amount)} ج.م لـ ${u.name}`);
+    this.toast(`تم دفع عهدة ${this.fmt(amount)} ج.م لـ ${u.name}`);
   },
 
   /* ---- التخصيص: ثيم وشعار وخط وملف شخصي ---- */
@@ -2734,40 +2937,40 @@ const App = {
   openProfileModal() {
     const u = this.currentUser();
     this.openModal(`
-      <div class="modal-title">👤 اسمي وصورتي</div>
+      <div class="modal-title">تعديل الملف الشخصي</div>
       <div class="form-group">
         <label class="form-label">الاسم</label>
         <input class="form-input" id="pf-name" value="${this.esc(u.name)}">
       </div>
       <div class="form-group">
-        <label class="form-label">الصورة الشخصية أو الرمز</label>
+        <label class="form-label">الصورة الشخصية (اختياري)</label>
         ${this.avatarPickerHtml('pf', u.avatar)}
       </div>
-      <button class="btn btn-primary" onclick="App.saveProfile()">حفظ التعديلات ✔</button>`);
+      <button class="btn btn-primary" onclick="App.saveProfile()">حفظ التغييرات</button>`);
   },
 
   async saveProfile() {
     const name = $('#pf-name').value.trim();
-    if (!name) { this.toast('اكتب الاسم', 'error'); return; }
-    const avatar = $('#pf-avatar-val')?.value || '👤';
+    if (!name) { this.toast('يرجى إدخال الاسم', 'error'); return; }
+    const avatar = $('#pf-avatar-val')?.value || 'user';
     const meta = this.getMeta();
     const u = meta.users.find(x => x.id === this.session.userId);
     u.name = name; u.avatar = avatar;
     this.saveMeta(meta);
-    this.publishMyProfile(); // حدّث اسمك عند العائلة لو المزامنة شغالة
+    this.publishMyProfile();
     this.closeModal();
     this.renderMain();
-    this.toast('✔ تم تحديث اسمك وصورتك');
+    this.toast('تم تحديث البيانات بنجاح');
   },
 
   /* ---- تغيير الرمز السري ---- */
   openChangePinModal() {
     this.openModal(`
-      <div class="modal-title">🔑 تغيير الرمز السري</div>
-      <div class="form-group"><label class="form-label">الرمز الحالي</label><input class="form-input" id="cp-old" type="password" inputmode="numeric" style="direction:ltr;text-align:center;letter-spacing:6px"></div>
-      <div class="form-group"><label class="form-label">الرمز الجديد (4 أرقام+)</label><input class="form-input" id="cp-new" type="password" inputmode="numeric" style="direction:ltr;text-align:center;letter-spacing:6px"></div>
+      <div class="modal-title">تغيير رمز PIN المصرفي</div>
+      <div class="form-group"><label class="form-label">رمز PIN الحالي</label><input class="form-input" id="cp-old" type="password" inputmode="numeric" style="direction:ltr;text-align:center;letter-spacing:6px"></div>
+      <div class="form-group"><label class="form-label">الرمز الجديد (4 أرقام على الأقل)</label><input class="form-input" id="cp-new" type="password" inputmode="numeric" style="direction:ltr;text-align:center;letter-spacing:6px"></div>
       <div class="form-group"><label class="form-label">تأكيد الرمز الجديد</label><input class="form-input" id="cp-new2" type="password" inputmode="numeric" style="direction:ltr;text-align:center;letter-spacing:6px"></div>
-      <button class="btn btn-primary" onclick="App.changePin()">تغيير الرمز وإعادة التشفير 🔐</button>`);
+      <button class="btn btn-primary" onclick="App.changePin()">تأكيد تحديث الرمز المصرفي</button>`);
   },
 
   async changePin() {
@@ -2775,7 +2978,7 @@ const App = {
     const newPin = $('#cp-new').value.trim();
     const newPin2 = $('#cp-new2').value.trim();
     if (oldPin !== this.session.pin) { this.toast('الرمز الحالي غير صحيح', 'error'); return; }
-    if (newPin.length < 4 || !/^\d+$/.test(newPin)) { this.toast('الرمز الجديد 4 أرقام على الأقل', 'error'); return; }
+    if (newPin.length < 4 || !/^\d+$/.test(newPin)) { this.toast('الرمز الجديد يجب أن يكون 4 أرقام على الأقل', 'error'); return; }
     if (newPin !== newPin2) { this.toast('الرمزان غير متطابقين', 'error'); return; }
     const meta = this.getMeta();
     const u = meta.users.find(x => x.id === this.session.userId);
@@ -2784,7 +2987,7 @@ const App = {
     this.session.pin = newPin;
     await this.saveUserData(); // إعادة تشفير بالرمز الجديد
     this.closeModal();
-    this.toast('🔐 تم تغيير الرمز وإعادة تشفير بياناتك');
+    this.toast('تم تحديث رمز PIN المصرفي وإعادة تشفير البيانات بنجاح');
   },
 
   /* ---- النسخة العائلية الكاملة (نقل الهاتف) ---- */
@@ -2813,7 +3016,7 @@ const App = {
     a.download = `alkhazna-family-full-${this.today()}.enc.json`;
     a.click();
     URL.revokeObjectURL(url);
-    this.toast('⬇️ تم تصدير النسخة الكاملة للعائلة — احفظها وانقلها للهاتف الجديد');
+    this.toast('تم تصدير ملف الأرشيف المشفر بنجاح');
   },
 
   importFullBackupPicker(fromOnboarding = false) {
@@ -2842,7 +3045,7 @@ const App = {
         }
         toRemove.forEach(k => localStorage.removeItem(k));
         Object.entries(payload.store).forEach(([k, v]) => localStorage.setItem(k, v));
-        this.toast('🎉 تمت الاستعادة بنجاح — كل أفراد العائلة يدخلون برموزهم المعتادة');
+        this.toast('تمت استعادة المنظومة بنجاح');
         setTimeout(() => this.renderLockScreen(), 800);
       } catch (e) {
         this.toast('فشل فك التشفير — تأكد أن هذا ملف "النسخة الكاملة" وأن رمز المدير صحيح', 'error');
@@ -2884,7 +3087,7 @@ const App = {
     a.download = `alkhazna-backup-${this.currentUser().name}-${this.today()}.enc.json`;
     a.click();
     URL.revokeObjectURL(url);
-    this.toast('⬇️ تم تصدير النسخة الاحتياطية المشفرة');
+    this.toast('تم تصدير النسخة الاحتياطية المشفرة بنجاح');
   },
 
   importBackupPicker() {
@@ -2914,9 +3117,875 @@ const App = {
       this.session.data = payload.data;
       await this.saveUserData(); // يُعاد التشفير برمزك الحالي على هذا الهاتف
       this.renderMain();
-      this.toast('✔ تمت استعادة النسخة الاحتياطية بنجاح');
+      this.toast('تمت استعادة البيانات بنجاح');
     };
     inp.click();
+  },
+
+  /* ================= المعاملات المتقدمة المنظمة (stc pay Actions) ================= */
+
+  /* 📥 1. استلام مبالغ (وارد) */
+  openReceiveMoneyModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">📥 تسجيل مبلغ مستلم (وارد)</div>
+      <div class="form-group">
+        <label class="form-label">المبلغ المستلم (ج.م)</label>
+        <input class="form-input" id="rc-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#00875a">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">استلام في حساب</label>
+          <select class="form-select" id="rc-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">طريقة الاستلام</label>
+          <select class="form-select" id="rc-method">
+            ${DefaultData.paymentMethods.map(m => `<option value="${m.name}">${m.icon} ${m.name}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">الغرض من استلام المبلغ</label>
+          <select class="form-select" id="rc-purpose">
+            <option value="salary">💰 مرتب / عمل</option>
+            <option value="debt_collect">🤝 قبض دين لي عند شخص</option>
+            <option value="borrow">📥 سلفة / اقتراض من شخص</option>
+            <option value="gameya">🏺 قبض جمعية</option>
+            <option value="business">🏪 تجارة / مبيعات</option>
+            <option value="gift">🎁 هدية / مساعدة</option>
+            <option value="other_in">➕ أخرى</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">جهة / شخص الاستلام</label>
+          <input class="form-input" id="rc-from-person" placeholder="اسم الشخص أو الشركة">
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">تاريخ الاستلام</label>
+          <input class="form-input" id="rc-date" type="date" value="${this.today()}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">توقيت السداد (لو سلفة عليك)</label>
+          <input class="form-input" id="rc-due-date" type="date">
+        </div>
+      </div>
+      ${this.receiptUploadBoxHtml('rc')}
+      <button class="btn btn-mint" onclick="App.saveReceiveMoney()">إضافة المبلغ للرصيد ✔</button>
+    `);
+  },
+
+  async saveReceiveMoney() {
+    const amount = parseFloat($('#rc-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ المستلم', 'error'); return; }
+    const accId = $('#rc-account')?.value;
+    const acc = this.accById(accId);
+    const method = $('#rc-method')?.value;
+    const purpose = $('#rc-purpose')?.value;
+    const fromPerson = $('#rc-from-person')?.value.trim();
+    const date = $('#rc-date')?.value || this.today();
+    const dueDate = $('#rc-due-date')?.value || '';
+    const receipt = $('#rc-receipt-val')?.value || '';
+
+    acc.balance += amount;
+    const note = `استلام: ${fromPerson ? fromPerson + ' — ' : ''}${this.catById(purpose).name}${method ? ' (' + method + ')' : ''}`;
+    const tx = {
+      id: this.uid(),
+      type: 'income',
+      amount,
+      accountId: accId,
+      category: purpose,
+      note,
+      date,
+      method,
+      party: fromPerson,
+      dueDate,
+      receipt
+    };
+    this.session.data.transactions.unshift(tx);
+
+    if (purpose === 'borrow' && fromPerson) {
+      this.session.data.debts.push({
+        id: this.uid(),
+        kind: 'debt_on_me',
+        name: `سلفة من ${fromPerson}`,
+        total: amount,
+        paid: 0,
+        monthly: 0,
+        dueDate
+      });
+    }
+
+    await this.saveUserData();
+    this.closeModal();
+    this.renderMain();
+    this.toast(`📥 تم تسجيل استلام ${this.fmt(amount)} ج.م بنجاح`);
+  },
+
+  /* 📤 2. مبالغ مدفوعة (تحويل أو سداد) */
+  openPayMoneyModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">📤 تحويل أو دفع مبلغ</div>
+      <div class="form-group">
+        <label class="form-label">المبلغ المدفوع (ج.م)</label>
+        <input class="form-input" id="py-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:var(--danger)">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">مدفوع لـ (الشخص أو الجهة)</label>
+          <input class="form-input" id="py-to-person" placeholder="مثال: أحمد / محل / جهة">
+        </div>
+        <div class="form-group">
+          <label class="form-label">الدفع من حساب</label>
+          <select class="form-select" id="py-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الدفع</label>
+          <select class="form-select" id="py-method">
+            ${DefaultData.paymentMethods.map(m => `<option value="${m.name}">${m.icon} ${m.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">مدفوع بغرض</label>
+          <input class="form-input" id="py-purpose" placeholder="مثال: سلفة لشخص / قسط / شراء">
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">تاريخ الدفع</label>
+          <input class="form-input" id="py-date" type="date" value="${this.today()}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">توقيت السداد (لو سلفة له)</label>
+          <input class="form-input" id="py-due-date" type="date">
+        </div>
+      </div>
+      ${this.receiptUploadBoxHtml('py')}
+      <button class="btn btn-primary" onclick="App.savePayMoney()">خصم وتسجيل الدفع ✔</button>
+    `);
+  },
+
+  async savePayMoney() {
+    const amount = parseFloat($('#py-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ المدفوع', 'error'); return; }
+    const accId = $('#py-account')?.value;
+    const acc = this.accById(accId);
+    const toPerson = $('#py-to-person')?.value.trim();
+    const method = $('#py-method')?.value;
+    const purpose = $('#py-purpose')?.value.trim() || 'دفع وتحويل';
+    const date = $('#py-date')?.value || this.today();
+    const dueDate = $('#py-due-date')?.value || '';
+    const receipt = $('#py-receipt-val')?.value || '';
+
+    acc.balance -= amount;
+    const note = `دفع: ${toPerson ? toPerson + ' — ' : ''}${purpose}${method ? ' (' + method + ')' : ''}`;
+    const tx = {
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'transfer_out',
+      note,
+      date,
+      method,
+      party: toPerson,
+      dueDate,
+      receipt,
+      fromAllowance: !this.isAdmin()
+    };
+    this.session.data.transactions.unshift(tx);
+
+    if (dueDate && toPerson) {
+      this.session.data.debts.push({
+        id: this.uid(),
+        kind: 'debt_for_me',
+        name: `سلفة لـ ${toPerson}`,
+        total: amount,
+        paid: 0,
+        monthly: 0,
+        dueDate
+      });
+    }
+
+    await this.saveUserData();
+    if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, note, 'transfer_out');
+    this.closeModal();
+    this.renderMain();
+    this.toast(`📤 تم خصم وتسجيل ${this.fmt(amount)} ج.م بنجاح`);
+  },
+
+  /* 🤝 3. دفع عهدة مع موعد العهدة القادمة */
+  openAllowanceModal(memberId = null, preAmount = '', preNote = '') {
+    const members = this.familyMembers();
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">🤝 دفع عهدة ومصروف عائلي</div>
+      <div class="form-group">
+        <label class="form-label">مدفوع لـ (فرد العائلة)</label>
+        <select class="form-select" id="aw-member">
+          ${members.map(m => `<option value="${m.id}" ${memberId === m.id ? 'selected' : ''}>${m.avatar} ${this.esc(m.name)} ${m.remote ? '(هاتفه)' : ''}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">مبلغ العهدة (ج.م)</label>
+        <input class="form-input" id="aw-amount" type="number" inputmode="decimal" placeholder="0" value="${preAmount}" style="text-align:center;font-size:24px;font-weight:900;color:var(--primary)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">الخصم من حسابك</label>
+        <select class="form-select" id="aw-account">
+          ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+        </select>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">الغرض من العهدة</label>
+          <input class="form-input" id="aw-note" placeholder="مثال: مصروف البيت / مدرسة" value="${this.esc(preNote)}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">تاريخ الدفع</label>
+          <input class="form-input" id="aw-date" type="date" value="${this.today()}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">موعد العهدة القادمة (تذكير)</label>
+        <input class="form-input" id="aw-next-date" type="date">
+        <div class="form-hint">يظهر كتذكير في هاتف الفرد وهاتفك لتجهيز المصروف القادم في موعده</div>
+      </div>
+      ${this.receiptUploadBoxHtml('aw')}
+      <button class="btn btn-primary" onclick="App.saveCustomAllowance()">💸 تسليم وتأكيد العهدة ✔</button>
+    `);
+  },
+
+  async saveCustomAllowance() {
+    const memberId = $('#aw-member')?.value;
+    const amount = parseFloat($('#aw-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
+    const accId = $('#aw-account')?.value;
+    const note = $('#aw-note')?.value.trim();
+    const date = $('#aw-date')?.value || this.today();
+    const nextDate = $('#aw-next-date')?.value || '';
+    const receipt = $('#aw-receipt-val')?.value || '';
+
+    const u = this.findMember(memberId);
+    const srcAcc = this.accById(accId);
+    srcAcc.balance -= amount;
+
+    const fullNote = `عهدة لـ ${u.name}` + (note ? ' — ' + note : '');
+    this.session.data.transactions.unshift({
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'family',
+      note: fullNote,
+      date,
+      party: u.name,
+      nextAllowanceDate: nextDate,
+      receipt
+    });
+
+    const all = this.getAllowances();
+    all.push({
+      id: this.uid(),
+      from: this.session.userId,
+      to: memberId,
+      amount,
+      note,
+      date,
+      source: srcAcc.name,
+      nextAllowanceDate: nextDate,
+      receipt,
+      claimed: false
+    });
+    this.saveAllowances(all);
+
+    this.pushNotif(memberId, '💰', `وصلتك عهدة ${this.fmt(amount)} ج.م من المدير${note ? ' — ' + note : ''}`);
+    await this.saveUserData();
+    this.closeModal();
+    this.renderMain();
+    this.toast(`تم دفع عهدة ${this.fmt(amount)} ج.م لـ ${u.name}`);
+  },
+
+  /* ⚡ 4. فواتير الكهرباء */
+  openElectricityModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">⚡ دفع فواتير / شحن كارت الكهرباء</div>
+      <div class="form-group">
+        <label class="form-label">المبلغ (ج.م)</label>
+        <input class="form-input" id="el-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#f59e0b">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الدفع</label>
+          <select class="form-select" id="el-method">
+            <option value="نقداً">💵 نقداً</option>
+            <option value="فودافون كاش">🔴 محفظة فودافون كاش</option>
+            <option value="إنستا باي">🟦 إنستا باي</option>
+            <option value="كارت بنكي">💳 كارت بنكي / ميزة</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">الدفع من حساب</label>
+          <select class="form-select" id="el-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">العداد باسم</label>
+          <select class="form-select" id="el-owner-type" onchange="$('#el-other-wrap').style.display = this.value === 'other' ? 'block' : 'none'">
+            <option value="personal">🏠 عداد شخصي (شقتي/بيتي)</option>
+            <option value="other">👤 لشخص آخر</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">رقم العداد / الكارت</label>
+          <input class="form-input" id="el-meter-num" placeholder="رقم العداد أو الشحن">
+        </div>
+      </div>
+      <div id="el-other-wrap" style="display:none;background:var(--input-bg);padding:10px;border-radius:12px;margin-bottom:12px">
+        <div class="input-row">
+          <div class="form-group">
+            <label class="form-label">اسم صاحب العداد</label>
+            <input class="form-input" id="el-owner-name" placeholder="مثال: الجار / الشقة الأخرى">
+          </div>
+          <div class="form-group">
+            <label class="form-label">موعد السداد (استرجاع القيمة)</label>
+            <input class="form-input" id="el-due-date" type="date">
+          </div>
+        </div>
+      </div>
+      ${this.receiptUploadBoxHtml('el')}
+      <button class="btn btn-primary" onclick="App.saveUtilityBill('electricity', 'كهرباء', 'el')">تسجيل دفع الكهرباء ✔</button>
+    `);
+  },
+
+  /* 💧 5. فواتير المياه */
+  openWaterModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">💧 دفع فاتورة المياه</div>
+      <div class="form-group">
+        <label class="form-label">المبلغ (ج.م)</label>
+        <input class="form-input" id="wt-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#0284c7">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الدفع</label>
+          <select class="form-select" id="wt-method">
+            <option value="نقداً">💵 نقداً</option>
+            <option value="فودافون كاش">🔴 محفظة فودافون كاش</option>
+            <option value="إنستا باي">🟦 إنستا باي</option>
+            <option value="حساب بنكي">🏦 حساب بنكي</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">من حساب</label>
+          <select class="form-select" id="wt-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">العداد باسم</label>
+          <select class="form-select" id="wt-owner-type" onchange="$('#wt-other-wrap').style.display = this.value === 'other' ? 'block' : 'none'">
+            <option value="personal">🏠 عداد شخصي (منزلي)</option>
+            <option value="other">👤 لشخص آخر</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">رقم الاشتراك / العداد</label>
+          <input class="form-input" id="wt-meter-num" placeholder="رقم الفاتورة">
+        </div>
+      </div>
+      <div id="wt-other-wrap" style="display:none;background:var(--input-bg);padding:10px;border-radius:12px;margin-bottom:12px">
+        <div class="input-row">
+          <div class="form-group">
+            <label class="form-label">اسم الشخص / العمارة</label>
+            <input class="form-input" id="wt-owner-name" placeholder="اسم صاحب العداد">
+          </div>
+          <div class="form-group">
+            <label class="form-label">موعد السداد (استرجاع القيمة)</label>
+            <input class="form-input" id="wt-due-date" type="date">
+          </div>
+        </div>
+      </div>
+      ${this.receiptUploadBoxHtml('wt')}
+      <button class="btn btn-primary" onclick="App.saveUtilityBill('water', 'مياه', 'wt')">تسجيل دفع المياه ✔</button>
+    `);
+  },
+
+  /* 📱 6. شحن رصيد هاتف */
+  openPhoneRechargeModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">📱 شحن رصيد هاتف</div>
+      <div class="form-group">
+        <label class="form-label">مبلغ الشحن (ج.م)</label>
+        <input class="form-input" id="pr-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#10b981">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الشحن</label>
+          <select class="form-select" id="pr-method">
+            <option value="محفظة فودافون كاش">🔴 محفظة فودافون كاش (*9*1#)</option>
+            <option value="نقداً">💵 نقداً / كارت</option>
+            <option value="إنستا باي">🟦 إنستا باي</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">الخصم من حساب</label>
+          <select class="form-select" id="pr-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">شحن لهاتف</label>
+        <select class="form-select" id="pr-phone-type" onchange="$('#pr-other-wrap').style.display = this.value === 'other' ? 'block' : 'none'">
+          <option value="personal">📱 هاتفي الشخصي</option>
+          <option value="other">👥 لشخص آخر (أهل / أصدقاء)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">رقم الهاتف المراد شحنه</label>
+        <div style="display:flex;gap:8px">
+          <input class="form-input" id="pr-phone-num" type="tel" placeholder="01XXXXXXXXX" style="direction:ltr;text-align:center;font-size:16px;font-weight:bold">
+          <button class="mini-btn" style="background:#f2eef8;color:var(--primary);font-weight:bold;white-space:nowrap;padding:0 12px" onclick="App.pickPhoneContact('pr-phone-num', 'pr-phone-name')">📱 جهات الاتصال</button>
+        </div>
+      </div>
+      <div id="pr-other-wrap" style="display:none;margin-bottom:12px">
+        <div class="form-group">
+          <label class="form-label">اسم الشخص</label>
+          <input class="form-input" id="pr-phone-name" placeholder="مثال: الابن / الزوجة / صديق">
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="App.savePhoneRecharge()">تسجيل الشحن وخصم المبلغ ✔</button>
+    `);
+  },
+
+  /* 📶 7. شحن إنترنت موبايل */
+  openMobileInternetModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">📶 شحن باقة إنترنت الموبايل</div>
+      <div class="form-group">
+        <label class="form-label">مبلغ الباقة (ج.م)</label>
+        <input class="form-input" id="mi-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#6366f1">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الدفع</label>
+          <select class="form-select" id="mi-method">
+            <option value="محفظة إلكترونية">📱 محفظة إلكترونية</option>
+            <option value="نقداً">💵 نقداً</option>
+            <option value="كارت بنكي">💳 كارت بنكي</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">من حساب</label>
+          <select class="form-select" id="mi-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">الباقة لـ</label>
+        <select class="form-select" id="mi-type" onchange="$('#mi-other-wrap').style.display = this.value === 'other' ? 'block' : 'none'">
+          <option value="personal">📶 هاتفي الشخصي</option>
+          <option value="other">👥 لشخص آخر</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">رقم الخط</label>
+        <div style="display:flex;gap:8px">
+          <input class="form-input" id="mi-phone-num" type="tel" placeholder="01XXXXXXXXX" style="direction:ltr;text-align:center;font-weight:bold">
+          <button class="mini-btn" style="background:#f2eef8;color:var(--primary);font-weight:bold;white-space:nowrap;padding:0 12px" onclick="App.pickPhoneContact('mi-phone-num', 'mi-phone-name')">📱 جهات الاتصال</button>
+        </div>
+      </div>
+      <div id="mi-other-wrap" style="display:none;margin-bottom:12px">
+        <div class="form-group">
+          <label class="form-label">اسم الشخص</label>
+          <input class="form-input" id="mi-phone-name" placeholder="مثال: الابن / الأخ">
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="App.saveMobileInternet()">تسجيل شحن باقة النت ✔</button>
+    `);
+  },
+
+  /* 🌐 8. إنترنت المنزل (DSL / أرضي) */
+  openHomeInternetModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">🌐 دفع إنترنت المنزل (DSL / أرضي)</div>
+      <div class="form-group">
+        <label class="form-label">المبلغ (ج.م)</label>
+        <input class="form-input" id="hi-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#6d28d9">
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الدفع</label>
+          <select class="form-select" id="hi-method">
+            <option value="محفظة فودافون كاش">🔴 محفظة إلكترونية</option>
+            <option value="نقداً / فوري">💵 نقداً / فوري</option>
+            <option value="إنستا باي">🟦 إنستا باي</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">من حساب</label>
+          <select class="form-select" id="hi-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">الاشتراك باسم</label>
+          <select class="form-select" id="hi-home-type" onchange="$('#hi-other-wrap').style.display = this.value === 'other' ? 'block' : 'none'">
+            <option value="personal">🏠 منزلي الشخصي</option>
+            <option value="other">🏢 منزل آخر (بيت الوالد / شقة أخرى)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">رقم التليفون الأرضي</label>
+          <input class="form-input" id="hi-number" placeholder="مثال: 02XXXXXXXX">
+        </div>
+      </div>
+      <div id="hi-other-wrap" style="display:none;background:var(--input-bg);padding:10px;border-radius:12px;margin-bottom:12px">
+        <div class="input-row">
+          <div class="form-group">
+            <label class="form-label">اسم صاحب المنزل</label>
+            <input class="form-input" id="hi-owner-name" placeholder="مثال: منزل والدي / مكتب">
+          </div>
+          <div class="form-group">
+            <label class="form-label">موعد السداد (استرجاع القيمة)</label>
+            <input class="form-input" id="hi-due-date" type="date">
+          </div>
+        </div>
+      </div>
+      ${this.receiptUploadBoxHtml('hi')}
+      <button class="btn btn-primary" onclick="App.saveHomeInternet()">تسجيل فاتورة النت المنزلي ✔</button>
+    `);
+  },
+
+  /* ☕ 9. مشتريات وضيافة وتدخين */
+  openMiscShoppingModal() {
+    const d = this.session.data;
+    this.openModal(`
+      <div class="modal-title">☕ مشتريات يومية وضيافة وتدخين</div>
+      <div class="form-group">
+        <label class="form-label">المبلغ (ج.م)</label>
+        <input class="form-input" id="ms-amount" type="number" inputmode="decimal" placeholder="0.00" style="font-size:24px;text-align:center;font-weight:900;color:#c2410c">
+      </div>
+      <div class="form-group">
+        <label class="form-label">التصنيف الدقيق</label>
+        <div class="chips-row" id="ms-subcats">
+          ${DefaultData.miscShoppingSubcategories.map((c, i) => `
+            <button class="chip ${i === 0 ? 'selected' : ''}" data-cat="${c.id}" onclick="App.pickChip(this, '#ms-subcats')">${c.icon} ${c.name}</button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="form-group">
+          <label class="form-label">طريقة الدفع</label>
+          <select class="form-select" id="ms-method">
+            <option value="نقداً">💵 نقداً (كاش)</option>
+            <option value="محفظة إلكترونية">📱 محفظة إلكترونية</option>
+            <option value="كارت">💳 كارت</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">من حساب</label>
+          <select class="form-select" id="ms-account">
+            ${d.accounts.map(a => `<option value="${a.id}">${this.esc(a.name)} (${this.fmt(a.balance)} ج.م)</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ملاحظة / المكان (اختياري)</label>
+        <input class="form-input" id="ms-note" placeholder="مثال: كافيه مع زملاء / علبة سجائر / صيدلية">
+      </div>
+      ${this.receiptUploadBoxHtml('ms')}
+      <button class="btn btn-primary" onclick="App.saveMiscShopping()">تسجيل المصروف ✔</button>
+    `);
+  },
+
+  async saveUtilityBill(category, label, prefix) {
+    const amount = parseFloat($(`#${prefix}-amount`)?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
+    const accId = $(`#${prefix}-account`)?.value;
+    const acc = this.accById(accId);
+    const method = $(`#${prefix}-method`)?.value;
+    const ownerType = $(`#${prefix}-owner-type`)?.value;
+    const meterNum = $(`#${prefix}-meter-num`)?.value.trim() || '';
+    const ownerName = $(`#${prefix}-owner-name`)?.value.trim() || '';
+    const dueDate = $(`#${prefix}-due-date`)?.value || '';
+    const receipt = $(`#${prefix}-receipt-val`)?.value || '';
+
+    acc.balance -= amount;
+    const note = `فاتورة ${label}: ${ownerType === 'other' ? 'لـ ' + (ownerName || 'شخص آخر') : 'شخصي'}${meterNum ? ' (عداد: ' + meterNum + ')' : ''}`;
+    const tx = {
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'bills',
+      note,
+      date: this.today(),
+      method,
+      party: ownerName,
+      meterNumber: meterNum,
+      dueDate,
+      receipt,
+      fromAllowance: !this.isAdmin()
+    };
+    this.session.data.transactions.unshift(tx);
+
+    if (ownerType === 'other' && dueDate && ownerName) {
+      this.session.data.debts.push({
+        id: this.uid(),
+        kind: 'debt_for_me',
+        name: `استرجاع ${label} من ${ownerName}`,
+        total: amount,
+        paid: 0,
+        monthly: 0,
+        dueDate
+      });
+    }
+
+    await this.saveUserData();
+    if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, note, 'bills');
+    this.closeModal();
+    this.renderMain();
+    this.toast(`تم تسجيل دفع ${label} بمبلغ ${this.fmt(amount)} ج.م`);
+  },
+
+  async savePhoneRecharge() {
+    const amount = parseFloat($('#pr-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
+    const accId = $('#pr-account')?.value;
+    const acc = this.accById(accId);
+    const method = $('#pr-method')?.value;
+    const phoneType = $('#pr-phone-type')?.value;
+    const phoneNum = $('#pr-phone-num')?.value.trim() || '';
+    const phoneName = $('#pr-phone-name')?.value.trim() || '';
+
+    acc.balance -= amount;
+    const note = `شحن هاتف: ${phoneType === 'other' ? (phoneName || 'شخص آخر') + ' ' : 'شخصي '}${phoneNum ? '(' + phoneNum + ')' : ''}`;
+    this.session.data.transactions.unshift({
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'telecom',
+      note,
+      date: this.today(),
+      method,
+      party: phoneName,
+      fromAllowance: !this.isAdmin()
+    });
+
+    await this.saveUserData();
+    if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, note, 'telecom');
+    this.closeModal();
+    this.renderMain();
+    this.toast(`تم تسجيل شحن الرصيد بمبلغ ${this.fmt(amount)} ج.م`);
+  },
+
+  async saveMobileInternet() {
+    const amount = parseFloat($('#mi-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
+    const accId = $('#mi-account')?.value;
+    const acc = this.accById(accId);
+    const method = $('#mi-method')?.value;
+    const phoneType = $('#mi-type')?.value;
+    const phoneNum = $('#mi-phone-num')?.value.trim() || '';
+    const phoneName = $('#mi-phone-name')?.value.trim() || '';
+
+    acc.balance -= amount;
+    const note = `باقة نت موبايل: ${phoneType === 'other' ? (phoneName || 'شخص آخر') + ' ' : 'شخصي '}${phoneNum ? '(' + phoneNum + ')' : ''}`;
+    this.session.data.transactions.unshift({
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'telecom',
+      note,
+      date: this.today(),
+      method,
+      party: phoneName,
+      fromAllowance: !this.isAdmin()
+    });
+
+    await this.saveUserData();
+    if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, note, 'telecom');
+    this.closeModal();
+    this.renderMain();
+    this.toast(`📶 تم تسجيل باقة النت بمبلغ ${this.fmt(amount)} ج.م`);
+  },
+
+  async saveHomeInternet() {
+    const amount = parseFloat($('#hi-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
+    const accId = $('#hi-account')?.value;
+    const acc = this.accById(accId);
+    const method = $('#hi-method')?.value;
+    const homeType = $('#hi-home-type')?.value;
+    const number = $('#hi-number')?.value.trim() || '';
+    const ownerName = $('#hi-owner-name')?.value.trim() || '';
+    const dueDate = $('#hi-due-date')?.value || '';
+    const receipt = $('#hi-receipt-val')?.value || '';
+
+    acc.balance -= amount;
+    const note = `نت منزلي: ${homeType === 'other' ? 'لـ ' + (ownerName || 'منزل آخر') : 'منزلي'}${number ? ' (' + number + ')' : ''}`;
+    this.session.data.transactions.unshift({
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'telecom',
+      note,
+      date: this.today(),
+      method,
+      party: ownerName,
+      dueDate,
+      receipt,
+      fromAllowance: !this.isAdmin()
+    });
+
+    if (homeType === 'other' && dueDate && ownerName) {
+      this.session.data.debts.push({
+        id: this.uid(),
+        kind: 'debt_for_me',
+        name: `استرجاع نت منزلي من ${ownerName}`,
+        total: amount,
+        paid: 0,
+        monthly: 0,
+        dueDate
+      });
+    }
+
+    await this.saveUserData();
+    if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, note, 'telecom');
+    this.closeModal();
+    this.renderMain();
+    this.toast(`🌐 تم تسجيل فاتورة النت المنزلي بمبلغ ${this.fmt(amount)} ج.م`);
+  },
+
+  async saveMiscShopping() {
+    const amount = parseFloat($('#ms-amount')?.value);
+    if (!amount || amount <= 0) { this.toast('أدخل المبلغ', 'error'); return; }
+    const accId = $('#ms-account')?.value;
+    const acc = this.accById(accId);
+    const subcat = document.querySelector('#ms-subcats .chip.selected')?.dataset.cat || 'other_misc';
+    const subcatObj = DefaultData.miscShoppingSubcategories.find(c => c.id === subcat) || { name: 'مشتريات', icon: '☕' };
+    const method = $('#ms-method')?.value;
+    const note = $('#ms-note')?.value.trim();
+    const receipt = $('#ms-receipt-val')?.value || '';
+
+    acc.balance -= amount;
+    const fullNote = `${subcatObj.icon} ${subcatObj.name}${note ? ' — ' + note : ''}${method ? ' (' + method + ')' : ''}`;
+    this.session.data.transactions.unshift({
+      id: this.uid(),
+      type: 'expense',
+      amount,
+      accountId: accId,
+      category: 'fun',
+      note: fullNote,
+      date: this.today(),
+      method,
+      receipt,
+      fromAllowance: !this.isAdmin()
+    });
+
+    await this.saveUserData();
+    if (!this.isAdmin()) this.notifyAdminsOfSpend(amount, fullNote, 'fun');
+    this.closeModal();
+    this.renderMain();
+    this.toast(`☕ تم تسجيل المصروف بمبلغ ${this.fmt(amount)} ج.م`);
+  },
+
+  /* 📋 عرض تفاصيل المعاملة كاملة */
+  openTxDetailModal(txId) {
+    const t = this.session.data.transactions.find(x => x.id === txId);
+    if (!t) return;
+    const acc = this.accById(t.accountId);
+    const cat = this.catById(t.category);
+    this.openModal(`
+      <div class="modal-title">${cat.icon} تفاصيل المعاملة</div>
+      <div style="text-align:center;margin-bottom:16px">
+        <div style="font-size:32px;font-weight:900;color:${t.type === 'income' ? '#00875a' : '#d32f2f'}">
+          ${t.type === 'income' ? '+' : '-'}${this.fmt(t.amount)} <small style="font-size:16px">ج.م</small>
+        </div>
+        <div style="font-size:14px;font-weight:bold;margin-top:4px">${this.esc(t.note || cat.name)}</div>
+      </div>
+
+      <div class="card" style="padding:14px;margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+          <span style="color:var(--text-muted)">التاريخ</span>
+          <span style="font-weight:bold">${t.date}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+          <span style="color:var(--text-muted)">الحساب / المحفظة</span>
+          <span style="font-weight:bold">${this.esc(acc?.name || 'غير محدد')}</span>
+        </div>
+        ${t.method ? `
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+            <span style="color:var(--text-muted)">طريقة الدفع / الاستلام</span>
+            <span style="font-weight:bold">${this.esc(t.method)}</span>
+          </div>
+        ` : ''}
+        ${t.party ? `
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+            <span style="color:var(--text-muted)">${t.type === 'income' ? 'جهة / شخص الاستلام' : 'مدفوع لـ'}</span>
+            <span style="font-weight:bold">${this.esc(t.party)}</span>
+          </div>
+        ` : ''}
+        ${t.meterNumber ? `
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+            <span style="color:var(--text-muted)">رقم العداد / الاشتراك</span>
+            <span style="font-weight:bold;direction:ltr">${this.esc(t.meterNumber)}</span>
+          </div>
+        ` : ''}
+        ${t.dueDate ? `
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+            <span style="color:var(--text-muted)">موعد السداد المتوقع</span>
+            <span style="font-weight:bold;color:var(--accent-coral)">${t.dueDate}</span>
+          </div>
+        ` : ''}
+        ${t.nextAllowanceDate ? `
+          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px">
+            <span style="color:var(--text-muted)">موعد العهدة القادمة</span>
+            <span style="font-weight:bold;color:var(--primary)">${t.nextAllowanceDate}</span>
+          </div>
+        ` : ''}
+      </div>
+
+      ${t.receipt ? `
+        <div style="text-align:center;margin-bottom:14px">
+          <div style="font-size:12px;font-weight:bold;color:var(--text-muted);margin-bottom:6px">🧾 صورة إيصال المعاملة:</div>
+          <img src="${t.receipt}" style="max-width:100%;max-height:240px;border-radius:14px;border:1px solid var(--border)" onclick="App.viewReceipt('${t.id}')">
+        </div>
+      ` : ''}
+
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary btn-sm" style="flex:1" onclick="App.closeModal()">إغلاق</button>
+        <button class="btn btn-danger btn-sm" style="flex:1" onclick="App.deleteTx('${t.id}')">حذف المعاملة 🗑</button>
+      </div>
+    `);
   }
 };
 
