@@ -153,8 +153,8 @@ html, body {
 .app-header {
   background: linear-gradient(155deg, #370062 0%, #4f008c 70%, #20003b 100%);
   color: #ffffff;
-  padding: 16px 18px 48px;
-  border-radius: 0 0 32px 32px;
+  padding: 16px 18px 22px;
+  border-radius: 0 0 28px 28px;
   box-shadow: 0 12px 30px rgba(79, 0, 140, 0.25);
   position: relative;
 }
@@ -214,7 +214,19 @@ html, body {
 .sdc-action-btn.pay { background: #ff375f; color: #ffffff; box-shadow: 0 4px 14px rgba(255,55,95,0.35); }
 
 /* ===== المحتوى والبطاقات ===== */
-.content { flex: 1; padding: 0 16px 96px; margin-top: -26px; }
+.content {
+  flex: 1;
+  padding: 14px 16px calc(110px + env(safe-area-inset-bottom));
+  margin-top: 0;
+}
+
+@media (max-width: 380px) {
+  .sdc-balance { font-size: 28px; }
+  .sdc-actions-row { gap: 6px; }
+  .sdc-action-btn { font-size: 12.5px; padding: 10px 6px; }
+  .cat-services-grid { grid-template-columns: repeat(3, 1fr); }
+  .content { padding: 12px 12px calc(110px + env(safe-area-inset-bottom)); }
+}
 
 .card {
   background: var(--card-bg);

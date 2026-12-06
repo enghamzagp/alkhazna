@@ -376,6 +376,26 @@ const SyncEngine = {
     if (applied > 0 && window.App?.onSyncApplied) {
       window.App.onSyncApplied(applied, isLive);
     }
+  },
+
+  /* نسخ سحابي احتياطي مشفر لمعالجة مسح الكوكيز أو تبديل الهاتف */
+  async publishVault(userId, encryptedBlob) {
+    if (!this.isOn() || !this.isFirebase()) return;
+    const c = this.getCfg();
+    const dbUrl = this.getDbUrl();
+    try {
+      await fetch(`${dbUrl}/families/${encodeURIComponent(c.familyId)}/vaults/${encodeURIComponent(userId)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          updatedAt: Date.now(),
+          cipher: encryptedBlob,
+          senderId: this.deviceId
+        })
+      });
+    } catch (e) {
+      console.warn('Vault backup failed:', e);
+    }
   }
 };
 
