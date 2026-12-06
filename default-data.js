@@ -120,12 +120,15 @@ const DefaultData = {
 
   // ======== تصنيفات الدخل ========
   incomeCategories: [
-    { id: 'salary',   name: 'مرتب',           icon: '💰', color: '#059669' },
-    { id: 'business', name: 'تجارة / مشروع',  icon: '🏪', color: '#0891b2' },
-    { id: 'allowance',name: 'عهدة / مصروف',   icon: '🤝', color: '#7c3aed' },
-    { id: 'gameya',   name: 'قبض جمعية',      icon: '🏺', color: '#b45309' },
-    { id: 'gift',     name: 'هدية / عيدية',   icon: '🎁', color: '#db2777' },
-    { id: 'other_in', name: 'دخل آخر',        icon: '➕', color: '#64748b' }
+    { id: 'salary',       name: 'مرتب / عمل',         icon: '💰', color: '#059669' },
+    { id: 'debt_collect', name: 'قبض دين لي',          icon: '🤝', color: '#0284c7' },
+    { id: 'borrow',       name: 'سلفة / اقتراض',       icon: '📥', color: '#ea580c' },
+    { id: 'gameya',       name: 'قبض جمعية',          icon: '🏺', color: '#b45309' },
+    { id: 'business',     name: 'تجارة / عمل حر',     icon: '🏪', color: '#0891b2' },
+    { id: 'gift',         name: 'هدية / عيدية',       icon: '🎁', color: '#db2777' },
+    { id: 'sell',         name: 'بيع أغراض / أصول',   icon: '📦', color: '#4f46e5' },
+    { id: 'allowance',    name: 'عهدة / مصروف',       icon: '🤝', color: '#7c3aed' },
+    { id: 'other_in',     name: 'دخل آخر',            icon: '➕', color: '#64748b' }
   ],
 
   // ======== أنواع الفواتير والخدمات ========
