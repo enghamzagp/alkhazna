@@ -2526,7 +2526,9 @@ const App = {
           معمارية معزولة تعمل محلياً بنسبة 100% دون خوادم وسيطة متدخلة.<br>
           تشفير بيانات محلي كامل بمعيار AES-256-GCM.<br>
           جميع البيانات المالية والبطاقات لا تغادر الهاتف إطلاقاً.<br>
-          لتثبيت التطبيق كـ تطبيق هاتف مستقل: من خيارات المتصفح اختر «إضافة إلى الشاشة الرئيسية».
+          <div style="margin-top:10px">
+            <button class="btn btn-primary btn-sm" onclick="App.triggerInstallApp()">${this.icon('phone', 14)} تثبيت التطبيق على الشاشة الرئيسية</button>
+          </div>
         </div>
       </div>`;
   },
@@ -4289,6 +4291,21 @@ const App = {
     this.closeModal();
     this.renderMain();
     this.toast('تم تعديل المعاملة وضبط رصيد الحساب بنجاح');
+  },
+
+  /* تثبيت التطبيق الأصلي PWA */
+  triggerInstallApp() {
+    if (window.deferredInstallPrompt) {
+      window.deferredInstallPrompt.prompt();
+      window.deferredInstallPrompt.userChoice.then((choiceResult) => {
+        if (choiceResult.outcome === 'accepted') {
+          this.toast('تم بدء تثبيت التطبيق بنجاح');
+        }
+        window.deferredInstallPrompt = null;
+      });
+    } else {
+      this.toast('للتثبيت: اضغط على خيارات المتصفح (⋮) ثم اختر "إضافة إلى الشاشة الرئيسية"');
+    }
   }
 };
 
@@ -4302,5 +4319,11 @@ if ('serviceWorker' in navigator) {
     if (!swRefreshed) { swRefreshed = true; location.reload(); }
   });
 }
+
+window.deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.deferredInstallPrompt = e;
+});
 
 document.addEventListener('DOMContentLoaded', () => App.init());

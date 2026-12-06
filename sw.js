@@ -1,10 +1,14 @@
-const CACHE_NAME = 'khaznaty-offline-v17';
+const CACHE_NAME = 'khaznaty-offline-v18';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './icons.js',
   './icons/app-icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './crypto-engine.js',
   './default-data.js',
   './sync-engine.js',
