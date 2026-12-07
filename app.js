@@ -719,14 +719,17 @@ const App = {
     const root = $('#app');
     const sel = selectedId || (meta.users.length === 1 ? meta.users[0].id : null);
     root.innerHTML = `
-      <div class="lock-screen">
-        <div class="lock-logo-badge">${this.getPrefs().logo}</div>
-        <div class="lock-title">الخزنة PAY</div>
-        <div class="lock-sub">${sel ? 'أدخل رمزك السري للدخول' : 'اختر المستخدم ثم أدخل الرمز السري'}</div>
+      <div class="lock-screen" style="position:relative">
+        <button type="button" class="icon-btn" title="مسح الحسابات والبدء من الصفر" onclick="App.openResetAppModal()" style="position:absolute;top:16px;left:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);color:#ff8a9e;z-index:10">
+          ${this.icon('trash', 18, '', '#ff8a9e')}
+        </button>
+        <div class="lock-logo-badge" style="color:#ffd700">${this.icon('vault', 40, '', '#ffd700')}</div>
+        <div class="lock-title">الخزنة</div>
+        <div class="lock-sub">${sel ? 'يرجى إدخال رمز الأمان للمتابعة' : 'حدد الحساب المصرفي للمتابعة'}</div>
         ${this.hasBiometrics() ? `
           <button class="biometric-btn" onclick="App.triggerBiometricLogin()">
-            <span style="font-size:22px"></span>
-            <span>الدخول ببصمة الإصبع / Face ID</span>
+            ${this.icon('biometric', 22, '', '#00c48c')}
+            <span>تسجيل الدخول بالبصمة الحيوية / Face ID</span>
           </button>
         ` : ''}
         <div class="users-grid">
@@ -746,8 +749,11 @@ const App = {
             <button class="pin-key action" onclick="App.pinSubmit('${sel}')">دخول</button>
           </div>
           <div class="pin-error" id="pin-err"></div>` : ''}
-        <div style="margin-top:22px;text-align:center">
-          <button type="button" style="background:none;border:none;color:rgba(255,255,255,0.45);font-size:12px;cursor:pointer;font-family:inherit;text-decoration:underline" onclick="App.openResetAppModal()">إعادة تعيين المنظومة والبدء من جديد</button>
+        <div style="margin-top:20px;text-align:center">
+          <button type="button" class="btn btn-secondary btn-sm" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.22);color:#fff;width:auto;padding:8px 16px;font-size:12px" onclick="App.openResetAppModal()">
+            ${this.icon('trash', 14, '', '#ff8a9e')}
+            <span>مسح الحساب والبدء من الصفر</span>
+          </button>
         </div>
       </div>`;
   },
